@@ -141,3 +141,72 @@ class LectureScene(Scene):
         for i,(s,label,c) in enumerate([('PFD','Flugführung',X),('ND','Navigation',GREEN),('ECAM','Systemstatus',Y)]):
             self.cue(.1+i*.19); p=point((i-1)*4.15,.7); b=RoundedRectangle(width=3.45,height=2.45,corner_radius=.15,color=c).move_to(p); self.a(Create(b),FadeIn(txt(s,42,c).move_to(p+UP*.45)),FadeIn(txt(label,29).move_to(p+DOWN*.45)))
         self.cue(.74); self.a(FadeIn(txt('Sensor  →  Rechner  →  Anzeige',35,MUTED).move_to(DOWN*1.9)))
+    def v_north(self):
+        c=LEFT*3.4; ball=Circle(radius=1.65,color=MUTED).move_to(c); self.a(Create(ball)); self.cue(.13); self.a(Create(line(c+DOWN*2,c+UP*2,X)),Create(line(c+point(-.65,-1.9),c+point(.65,1.9),GREEN)))
+        self.steps([txt('Rotationsachse',30,X),txt('Magnetische Dipolachse',30,GREEN),txt('Inklination: vertikaler Winkel',26),txt('Missweisung: horizontaler Winkel',26),txt('Deviation: Störung am Flugzeug',26,Z)],start=.20,end=.82)
+        self.cue(.86); c2=point(-3.4,-2.32); self.a(Create(line(c2+LEFT*1.1,c2+RIGHT*1.1,MUTED)),GrowArrow(arrow(c2,c2+point(.9,-.55),GREEN)),t=.7)
+    def v_compass(self):
+        c=LEFT*3.4; self.add(Circle(radius=2.05,color=GRID).move_to(c))
+        for a,label,col,l in [(0,'rwN',X,1.93),(10,'mwN',GREEN,1.7),(5,'KN',Z,1.45),(70,'Kurs',Y,1.95)]:
+            p=c+l*point(np.sin(a*DEGREES),np.cos(a*DEGREES)); self.a(GrowArrow(arrow(c,p,col)),t=.65)
+        self.steps([txt('rwN 0° · mwN 10° · KN 5°',25),eq(r'\mathrm{mwK}=\mathrm{rwK}-M_w',37),eq(r'70^\circ-10^\circ=60^\circ',39,GREEN),eq(r'\mathrm{KK}=\mathrm{mwK}-Dev',37),eq(r'60^\circ-(-5^\circ)=65^\circ',39,Y)],start=.13,end=.82)
+        for a,b,col,rad in [(0,70,X,.67),(10,70,GREEN,1.02),(5,70,Z,1.35)]: self.a(Create(Arc(radius=rad,start_angle=(90-b)*DEGREES,angle=(b-a)*DEGREES,arc_center=c,color=col)),t=.4)
+    def v_compassquiz(self):
+        self.steps([eq(r'\mathrm{rwK}=240^\circ,\quad M_w=-8^\circ',43),eq(r'Dev=+3^\circ',43),txt('Pause: Wie groß ist KK?',36,Y),eq(r'\mathrm{mwK}=240^\circ-(-8^\circ)=248^\circ',40,GREEN),eq(r'\mathrm{KK}=248^\circ-3^\circ=245^\circ',42,Y)],pos=ORIGIN,gap=.45,width=12,start=.08,end=.87)
+    def v_globe(self):
+        self.a(Create(earth()),t=2.1); c=LEFT*3.35; p=gp(latlon(40,40)); self.cue(.17); self.a(FadeIn(Dot(p,color=Y,radius=.09)),Create(geo_curve([(a,40) for a in np.linspace(0,40,50)],color=Y,sw=5)),Create(geo_curve([(0,b) for b in np.linspace(0,40,50)],color=GREEN,sw=5)))
+        self.steps([eq(r'\varphi=40^\circ\ \mathrm{N}',42,Y),eq(r'\lambda=40^\circ\ \mathrm{E}',42,GREEN),txt('Breite: vom Äquator',29),txt('Länge: vom Nullmeridian',29),txt('Kugelmodell · zuerst Breite',25,MUTED)],start=.23,end=.80)
+    def v_dms(self):
+        self.steps([eq(r"1^\circ=60',\quad 1'=60''",48),eq(r'\alpha=D+\frac{M}{60}+\frac{S}{3600}',48),eq(r"9^\circ 30'30''=9+\frac{30}{60}+\frac{30}{3600}",46),eq(r'\approx9.50833^\circ',46,GREEN),eq(r"49^\circ29.92'=49.49867^\circ",42,Y)],pos=ORIGIN,width=12,gap=.38,start=.07,end=.84)
+    def v_departure(self):
+        c=LEFT*3.35; self.a(Create(earth()),t=1.8)
+        for lat,col in [(0,X),(60,Y)]: self.cue(.12 if lat==0 else .31); self.a(Create(geo_curve([(lat,b) for b in np.linspace(0,60,70)],color=col,sw=6)))
+        self.steps([eq(r'1\ \mathrm{NM}=1852\ \mathrm{m}',38),eq(r'r_\varphi=r\cos\varphi',44),eq(r'p\approx60|\Delta\lambda|\cos\varphi',38),eq(r'10^\circ,\ 0^\circ\Rightarrow600\ \mathrm{NM}',36,X),eq(r'10^\circ,\ 60^\circ\Rightarrow300\ \mathrm{NM}',36,Y)],start=.17,end=.85)
+    def v_convergence(self):
+        c=LEFT*3.35; self.a(Create(earth()),t=2); self.cue(.18)
+        for lon,col in [(0,X),(55,GREEN)]:
+            self.a(Create(geo_curve([(a,lon) for a in np.linspace(15,90,70)],color=col,sw=5))); self.a(GrowArrow(arrow(gp(latlon(40,lon)),gp(latlon(62,lon)),col)),t=.6)
+        self.steps([txt('Lokales Nord ≠ global parallel',27),eq(r'c\approx\Delta\lambda\sin\varphi_m',43),eq(r'10^\circ\sin60^\circ',43),eq(r'\approx8.66^\circ',46,Y),txt('Näherung für begrenzte Strecken',25,MUTED)],start=.25,end=.85)
+    def v_routes(self):
+        # Mercator: x=lambda, y=asinh(tan(phi)); two endpoints at 40° N.
+        o=LEFT*3.3+DOWN*.5; sx=5.1/np.radians(100); sy=2.25/1.5
+        def m(lat,lon): return o+point(sx*np.radians(lon),sy*np.arcsinh(np.tan(np.radians(lat))))
+        g=VGroup(*[line(m(lat,-50),m(lat,50),GRID,1.5) for lat in [0,20,40,60]],*[line(m(0,lon),m(60,lon),GRID,1.5) for lon in [-50,-25,0,25,50]])
+        self.a(Create(g),FadeIn(txt('Mercator (schematisch)',22,MUTED).move_to(o+DOWN*.45))); a,b=latlon(40,-45),latlon(40,45); ang=np.arccos(np.dot(a,b)); pts=[]
+        for t in np.linspace(0,1,100):
+            v=(np.sin((1-t)*ang)*a+np.sin(t*ang)*b)/np.sin(ang); lat=np.degrees(np.arcsin(v[2])); lon=np.degrees(np.arctan2(v[1],v[0])); pts.append(m(lat,lon))
+        self.add(Dot(m(40,-45),color=FG),Dot(m(40,45),color=FG)); self.cue(.23); self.a(Create(path(pts,GREEN,5)),t=2); self.cue(.42); self.a(Create(line(m(40,-45),m(40,45),Y,5)),t=1.7)
+        self.steps([txt('Orthodrome',36,GREEN),txt('Kürzester Kugelweg',27),txt('Loxodrome',36,Y),txt('Konstanter Kurswinkel',27),txt('Gleiche Start- und Zielpunkte',24,MUTED)],start=.26,end=.85)
+    def v_distance(self):
+        self.steps([eq(r'\sigma=\arccos(\sin\varphi_1\sin\varphi_2+\cos\varphi_1\cos\varphi_2\cos\Delta\lambda)',39),eq(r's=r\,\sigma,\qquad\sigma\ \text{in Radiant}',43,Y),txt('JFK  (40.644°, −73.722°)   →   LHR  (51.471°, +0.453°)',28),eq(r'\sigma\approx0.8783\ \mathrm{rad}',43),eq(r's\approx5602\ \mathrm{km}\approx3025\ \mathrm{NM}',46,GREEN)],pos=ORIGIN,width=12.2,gap=.45,start=.10,end=.84)
+    def v_ellipsoid(self):
+        c=LEFT*3.4; circle=Circle(radius=2,color=X).move_to(c); self.a(Create(circle)); self.cue(.20); self.a(Transform(circle,Ellipse(width=4,height=3.4,color=X).move_to(c)),t=2)
+        self.a(GrowArrow(arrow(c,c+RIGHT*2,GREEN)),GrowArrow(arrow(c,c+UP*1.7,Y))); self.add(txt('a',29,GREEN).move_to(c+point(1,.23)),txt('c',29,Y).move_to(c+point(.23,.85)))
+        self.steps([txt('WGS 84',41),eq(r'a=6378137\ \mathrm{m}',38,GREEN),eq(r'c\approx6356752.314\ \mathrm{m}',35,Y),eq(r'f=\frac{a-c}{a}=\frac1{298.257223563}',39),txt('Abplattung übertrieben gezeichnet',24,MUTED)],start=.22,end=.83)
+    def v_exercise(self):
+        self.steps([eq(r"\mathrm{EDDN}:49^\circ29.92'\mathrm{N},\quad11^\circ04.69'\mathrm{E}",39),eq(r"\mathrm{EDQM}:50^\circ17.33'\mathrm{N},\quad11^\circ51.30'\mathrm{E}",39),txt('Pause: Koordinaten umrechnen und Distanz bestimmen.',29,Y),eq(r'\sigma\approx0.9353^\circ\approx0.01632\ \mathrm{rad}',41),eq(r's\approx104.1\ \mathrm{km}\approx56.2\ \mathrm{NM}',44,GREEN)],pos=ORIGIN,width=12,gap=.48,start=.08,end=.85)
+
+    def v_forces(self):
+        c=LEFT*3.3; self.a(Create(line(c+LEFT*2.5,c+RIGHT*2.5,X,7)),FadeIn(Dot(c,color=FG)))
+        l,r=c+LEFT*1.9,c+RIGHT*1.9
+        a,b=arrow(l,l+UP*1.8,GREEN),arrow(r,r+UP*1.8,GREEN)
+        self.cue(.12); self.a(GrowArrow(a),GrowArrow(b)); self.add(txt('Schwerpunkt',24).next_to(c,DOWN))
+        self.cue(.28); self.a(Transform(a,arrow(l,l+UP*2.5,GREEN)),Transform(b,arrow(r,r+UP*1.2,GREEN)))
+        self.cue(.40); self.a(Create(Arc(radius=.65,start_angle=PI/3,angle=-PI*1.4,arc_center=c,color=Y)),FadeIn(txt('Rollmoment',28,Y).move_to(c+DOWN*1.2)))
+        self.steps([txt('Gleiche Kräfte: Momente heben sich auf',27),txt('Kraftdifferenz → Rollmoment',31,Y),eq(r'\boldsymbol M=\boldsymbol r\times\boldsymbol F',43),eq(r'|M|=rF\sin\alpha',40)],start=.44,end=.85)
+    def v_secondary_controls(self):
+        labels=[('Landeklappe','Auftrieb ↑ · Widerstand ↑',GREEN),('Spoiler','Auftrieb ↓ · Widerstand ↑',Z),('Trimmklappe','Scharniermoment ändern',Y)]
+        for i,(name,desc,col) in enumerate(labels):
+            self.cue(.08+i*.28); c=point(-4.4+i*4.4,.4)
+            wing=Polygon(c+LEFT*1.7,c+point(-.8,.35),c+point(.85,.12),c+point(1.7,0),c+point(-.6,-.18),color=X,fill_opacity=.25)
+            self.a(Create(wing),FadeIn(txt(name,29,col).move_to(c+UP*1.6)))
+            if i==0: seg=line(c+point(.75,.06),c+point(1.62,-.52),col,7)
+            elif i==1: seg=line(c+point(-.15,.22),c+point(.65,.97),col,7)
+            else: seg=line(c+point(1.25,0),c+point(1.67,.30),col,7)
+            self.a(Create(seg),FadeIn(fit(txt(desc,23),4.05).move_to(c+DOWN*1.3)))
+        self.cue(.9); self.a(FadeIn(txt('Qualitative Wirkung · schematische Profile',25,MUTED).shift(DOWN*2.65)))
+    def v_roll_example(self):
+        c=LEFT*3.5; l,r=c+LEFT*2.2,c+RIGHT*2.2
+        self.a(Create(line(l,r,X,6)),FadeIn(Dot(c)),GrowArrow(arrow(l,l+UP*2.2,GREEN)),GrowArrow(arrow(r,r+UP*1.8,GREEN)))
+        self.add(txt('12 kN',28,GREEN).next_to(l+UP*2.2,UP),txt('10 kN',28,GREEN).next_to(r+UP*1.8,UP),txt('6 m',26).move_to((l+c)/2+DOWN*.4),txt('6 m',26).move_to((r+c)/2+DOWN*.4),txt('y → rechts',25,Y).move_to(c+DOWN*1.3))
+        self.steps([txt('Wie groß ist das Rollmoment?',28,Y),eq(r'L=yF_z',45),eq(r'L_l=(-6)(-12)=72\ \mathrm{kNm}',34),eq(r'L_r=6(-10)=-60\ \mathrm{kNm}',34),eq(r'L=+12\ \mathrm{kNm}',45,GREEN),txt('Moment ≠ Winkel',25,MUTED)],start=.17,end=.87)
