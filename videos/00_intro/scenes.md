@@ -40,3 +40,4 @@ Messgröße → Modell → Rechnung → Interpretation; abschließender Kurstite
 ### Voice-over
 
 In jeder Folge starten wir mit einem physikalischen Problem. Daraus entwickeln wir ein Modell, leiten die wichtigsten Gleichungen her und wenden sie auf ein Beispiel an. Die Mitschrift dient als Nachschlagewerk. Haltet das Video ruhig an und rechnet selbst mit. Fangen wir mit dem Flugzeug und seinen Achsen an.
+
