@@ -60,10 +60,11 @@ def earth(center=LEFT*3.35,r=2.2):
 class LectureScene(Scene):
     def construct(self):
         self.total=float(os.environ.get('TSF_DURATION','35')); self.elapsed=0.
+        self.add(NumberPlane(x_range=[-8,8,1],y_range=[-5,5,1],background_line_style={'stroke_color':GRID,'stroke_width':1,'stroke_opacity':.35},axis_config={'stroke_opacity':0}))  # checkered background, see DESIGN.md
         self.visual=os.environ.get('TSF_VISUAL','hook')
         self.heading=fit(txt(os.environ.get('TSF_TITLE','Technische Systeme im Flugzeug'),42),12.8).to_edge(UP,buff=.35)
         self.footer=txt('TSF  /  '+os.environ.get('TSF_ID','00_01')+'   ·   Technische Systeme im Flugzeug',19,MUTED).to_edge(DOWN,buff=.22)
-        self.add(self.footer); self.a(FadeIn(self.heading),t=.65)
+        if self.visual!='intro_title': self.add(self.footer); self.a(FadeIn(self.heading),t=.65)
         getattr(self,'v_'+self.visual)()
         self.hold(max(.2,self.total-self.elapsed))
     def a(self,*anims,t=1.15):
@@ -291,3 +292,64 @@ class LectureScene(Scene):
         self.cue(.12); self.a(GrowArrow(bar),t=1.6)
         self.cue(.45); self.a(FadeIn(txt('Nächste Folge',44,Y).next_to(bar,UP,buff=.5),shift=UP*.15))
         self.cue(.70); self.a(Indicate(bar,color=Y,scale_factor=1.04),t=1.2)
+    def at(self,t): self.hold(max(0,t-self.elapsed))
+    def tunnel(self,m,s0,s1,o0,o1,rate=smooth):
+        """Scale m about the origin from s0 to s1 while fading its opacity o0 -> o1, keeping each part's own fill/stroke opacity."""
+        base=m.copy(); fam=m.get_family(); orig=[(x.get_stroke_opacity(),x.get_fill_opacity()) for x in fam]
+        def f(mob,a):
+            mob.become(base); mob.scale(s0+(s1-s0)*a,about_point=ORIGIN); o=o0+(o1-o0)*a
+            for x,(so,fo) in zip(mob.get_family(),orig): x.set_stroke(opacity=so*o); x.set_fill(opacity=fo*o)
+        return UpdateFromAlphaFunc(m,f,rate_func=rate)
+    def v_intro_title(self):
+        # Timeline matches tools/make_intro_music.py: T0=2.9 s zoom into the first system, one system every 1.5 s,
+        # T_OUT=11.9 s zoom back out to the plane, title 13.8 s, name 16.1 s.
+        T0,STEP=2.9,1.5; T_OUT=T0+6*STEP
+        rng=np.random.default_rng(3); streaks=VGroup(*[Line(point(x,y),point(x,y-rng.uniform(.8,2.2)),color=MUTED,stroke_width=rng.uniform(1,3),stroke_opacity=.5) for x,y in zip(rng.uniform(-7,7,28),rng.uniform(-5,5,28))])
+        def flow(m,dt):
+            for l in m:
+                l.shift(DOWN*dt*10)
+                if l.get_top()[1]<-4.6: l.shift(UP*10.4)
+        streaks.add_updater(flow); self.add(streaks)
+        pl=plane().scale(1.15).shift(DOWN*4.6); self.add(pl); self.a(pl.animate.move_to(ORIGIN),t=2.7)
+        def panel(title,color,equation,*icon):
+            return VGroup(*icon,txt(title,34,color).move_to(UP*3.05),fit(eq(equation,40),7).move_to(DOWN*3.05))
+        def ticks(r,n,l=.14,color=MUTED): return [Line(r*np.array([np.cos(a),np.sin(a),0]),(r-l)*np.array([np.cos(a),np.sin(a),0]),color=color,stroke_width=3) for a in np.linspace(0,TAU,n,endpoint=False)]
+        # 1 pitot tube
+        flowarrows=VGroup(*[arrow(point(-3.9,y),point(-2.5,y),MUTED) for y in (-.9,0,.9)])
+        sys1=panel('Fahrtmesser · Staudruck',X,r'q=\tfrac12\rho v^2',Line(point(-2.0,0),point(1.6,0),color=X,stroke_width=14),Circle(radius=.28,color=X,stroke_width=4).move_to(point(1.9,0)),Line(point(0,0),point(0,-1.6),color=X,stroke_width=8),flowarrows)
+        # 2 altimeter
+        needle=Line(ORIGIN,point(0,1.05),color=Y,stroke_width=8)
+        sys2=panel('Höhenmesser · Barometrie',Y,r'p=p_0\left(1-\tfrac{Lh}{T_0}\right)^{5{,}26}',Circle(radius=1.6,color=Y,stroke_width=4),*ticks(1.6,10),needle,Dot(color=Y))
+        # 3 gyro
+        rotor=VGroup(Circle(radius=1.05,color=GREEN,stroke_width=5),*[Line(point(-1.05,0),point(1.05,0),color=GREEN,stroke_width=4).rotate(a) for a in (0,PI/3,2*PI/3)])
+        sys3=panel('Kreisel · Drehimpuls',GREEN,r'\vec M=\dot{\vec L}=\vec\omega\times\vec L',Circle(radius=1.7,color=MUTED,stroke_width=3),Ellipse(width=3.0,height=1.6,color=MUTED,stroke_width=3),rotor,Dot(color=GREEN))
+        # 4 compass
+        cneedle=Polygon(point(0,1.15),point(.2,0),point(0,-1.15),point(-.2,0),color=Z,stroke_width=5)
+        sys4=panel('Kompass · Missweisung',Z,r'\psi_{mg}=\psi_{rw}-\Delta',Circle(radius=1.55,color=MUTED,stroke_width=3),*ticks(1.55,24),*[txt(l,26,FG).move_to(point(*(2.0*np.array(v)))) for l,v in zip('NOSW',[(0,1),(1,0),(0,-1),(-1,0)])],cneedle,Dot(color=Z))
+        # 5 GNSS
+        P=point(0,-.6); sats=[point(-2.4,1.2),point(2.4,1.0),point(.2,1.9)]
+        def arc(sc): a0=np.arctan2(*(P-sc)[1::-1]); return Arc(radius=np.linalg.norm(P-sc),start_angle=a0-.4,angle=.8,arc_center=sc,color=GREEN,stroke_width=4)
+        arcs=VGroup(*[arc(sc) for sc in sats])
+        sys5=panel('GNSS · Laufzeitmessung',GREEN,r'd_i=c\,\Delta t_i',Circle(radius=1.0,color=X,stroke_width=4).move_to(point(0,-1.6)),*[Square(.28,color=FG,stroke_width=4).move_to(sc) for sc in sats],Dot(P,color=Y),arcs)
+        # 6 radar
+        sweep=Line(ORIGIN,point(2.1,0),color=GREEN,stroke_width=7)
+        sys6=panel('Radar · Laufzeit',X,r'R=\tfrac{c\,t}{2}',*[Circle(radius=r,color=GRID,stroke_width=3) for r in (.55,1.1,1.65,2.2)],Line(point(-2.2,0),point(2.2,0),color=GRID,stroke_width=2),Line(point(0,-2.2),point(0,2.2),color=GRID,stroke_width=2),Dot(point(1.0,.9),color=Y),sweep)
+        lives=[lambda:[a.animate.shift(RIGHT*.8) for a in flowarrows],lambda:[Rotate(needle,angle=-2.6,about_point=ORIGIN,run_time=.7)],lambda:[Rotate(rotor,angle=PI,about_point=ORIGIN,run_time=.7)],lambda:[Rotate(cneedle,angle=-.9,about_point=ORIGIN,run_time=.7)],lambda:[Create(arcs,run_time=.7)],lambda:[Rotate(sweep,angle=-TAU*.8,about_point=ORIGIN,run_time=.7)]]
+        systems=[sys1,sys2,sys3,sys4,sys5,sys6]; prev=None; K=.15
+        for k,(sysk,live) in enumerate(zip(systems,lives)):
+            self.at(T0+k*STEP)
+            self.add(sysk)
+            anims=[self.tunnel(sysk,K,1,0,1,rush_from)]
+            if prev is None: anims+=[FadeOut(streaks,run_time=1.0),FadeOut(pl,scale=10)]
+            else: anims.append(self.tunnel(prev,1,6,1,0))
+            self.play(*anims,run_time=.7); self.elapsed+=.7
+            if prev is not None: self.remove(prev)
+            prev=sysk; self.play(*live(),run_time=.7); self.elapsed+=.7
+        pl2=plane().scale(1.15)
+        self.at(T_OUT); self.play(self.tunnel(prev,1,6,1,0),FadeIn(pl2,scale=7),Flash(ORIGIN,color=X,line_length=.6,flash_radius=2.6),run_time=1.4); self.elapsed+=1.4; self.remove(prev)
+        title=txt('Technische Systeme im Flugzeug',52).shift(DOWN*.95); sub=txt('Messen · Modellieren · Navigieren',28,MUTED).next_to(title,DOWN,buff=.28)
+        name=txt('SpyMiner',40,Y).next_to(sub,DOWN,buff=.5); rule=Line(LEFT*.9,RIGHT*.9,color=Y,stroke_width=3).next_to(name,UP,buff=.18)
+        self.at(T_OUT+1.9); self.a(pl2.animate.scale(.62).shift(UP*1.55),Write(title),t=1.4)
+        self.at(T_OUT+3.3); self.a(FadeIn(sub,shift=UP*.15),t=.9)
+        self.at(T_OUT+4.2); self.a(Create(rule),FadeIn(name,shift=UP*.2),t=1.0)
+        self.a(pl2.animate.shift(UP*.15),t=1.5)

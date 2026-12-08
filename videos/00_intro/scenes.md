@@ -2,6 +2,19 @@
 
 Quelle: [TSF Kapitel 1](https://github.com/SpyMinerX/FFI-TSF/blob/main/kapitel/01_grundlagen_avionik_navigation.tex) · Eigenständiges Lehrskript.
 
+## 00_00 — Technische Systeme im Flugzeug
+
+Duration: 19
+Visual: intro_title
+
+### Animation
+
+Flugzeug fliegt ein; Zoom durch sechs technische Systeme mit ihren Gleichungen (Pitotrohr, Höhenmesser, Kreisel, Kompass, GNSS, Radar); Zoom zurück zum Flugzeug; Titel und Name SpyMiner. Musik: videos/00_intro/music/00_00.wav (tools/make_intro_music.py).
+
+### Voice-over
+
+Technische Systeme im Flugzeug. Vom Messwert zum Verständnis.
+
 ## 00_01 — Wie kennt ein Flugzeug seinen Zustand?
 
 Duration: 24

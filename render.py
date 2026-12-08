@@ -72,24 +72,34 @@ def render(s,q,backend,force=False):
 def tc(t):
     return f'{int(t)//3600:02d}:{int(t)%3600//60:02d}:{int(t)%60:02d}.{round(t%1*1000)%1000:03d}'
 
-def assemble(scenes,q,require_voice=False):
+INTRO_ID='00_00'
+
+def assemble(scenes,q,require_voice=False,intro=True):
     require('ffmpeg'); require('ffprobe')
     for s in scenes:
         if not clip_path(s,q).exists(): raise RuntimeError(f'Missing clip {s.id}. Run render first.')
         if require_voice and s.audio is None: raise RuntimeError(f'Missing narration for {s.id}: {s.folder}/voiceover/{s.id}.wav')
     for episode in sorted({s.episode for s in scenes}):
         group=[s for s in scenes if s.episode==episode]; dest=OUT/q/episode; output=dest/(f'{episode}_complete.mp4' if len(group)==len(select(episode)) else f'{group[0].id}_voiced.mp4')
+        if intro and episode!='00' and group[0].id.endswith('_01'):  # every complete lesson starts with the course intro (scene 00_00)
+            title=next(x for x in load_scenes() if x.id==INTRO_ID)
+            if not clip_path(title,q).exists(): raise RuntimeError(f'Missing intro clip {INTRO_ID}. Run: render.py render {INTRO_ID}')
+            group=[title]+group
         entries=[]; offset=0.
         with tempfile.TemporaryDirectory(prefix='assemble-',dir=dest) as td:
             tdir=Path(td); parts=[]
             for i,s in enumerate(group):
-                vid=clip_path(s,q); voice=s.audio; vd=duration(vid); ad=duration(voice) if voice else 0; target=max(vd,ad+.15 if voice else vd)
+                vid=clip_path(s,q); voice=s.audio; music=s.folder/'music'/f'{s.id}.wav'; music=music if music.is_file() else None
+                vd=duration(vid); ad=duration(voice) if voice else 0; target=max(vd,ad+.15 if voice else vd,duration(music) if music else 0)
                 part=tdir/f'{i:03}.mp4'; cmd=['ffmpeg','-hide_banner','-loglevel','error','-y','-i',vid]
                 if voice: cmd+=['-i',voice]
                 else:
                     print(f'{s.id}: no voice file, adding silence',flush=True); cmd+=['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
                 extra=max(0,target-vd)+.1
-                cmd+=['-map','0:v:0','-map','1:a:0','-vf',f'tpad=stop_mode=clone:stop_duration={extra:.6f},fps=30,format=yuv420p','-af','aresample=48000,apad','-ac','2','-t',f'{target:.6f}','-c:v','libx264','-preset','fast','-crf','18','-c:a','aac','-b:a','192k',part]
+                if music:  # music bed: full level without narration, ducked to 30 % under it
+                    cmd+=['-i',music,'-filter_complex',f"[1:a]aresample=48000,apad[v];[2:a]aresample=48000,volume={.3 if voice else 1}[m];[v][m]amix=inputs=2:duration=longest:normalize=0[a]",'-map','0:v:0','-map','[a]']
+                else: cmd+=['-map','0:v:0','-map','1:a:0','-af','aresample=48000,apad']
+                cmd+=['-vf',f'tpad=stop_mode=clone:stop_duration={extra:.6f},fps=30,format=yuv420p','-ac','2','-t',f'{target:.6f}','-c:v','libx264','-preset','fast','-crf','18','-c:a','aac','-b:a','192k',part]
                 run(cmd); actual=duration(part); entries.append([s.id,tc(offset),tc(offset+actual),s.title,str(voice.relative_to(ROOT)) if voice else '',s.voice]); offset+=actual; parts.append(part)
             concat=tdir/'concat.txt'; concat.write_text(''.join(f"file '{p.name}'\n" for p in parts),encoding='utf-8')
             run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',output])
@@ -103,7 +113,7 @@ def main():
     for name in ['render','assemble']:
         a=sub.add_parser(name); a.add_argument('target',help='all, chapter1, episode 00–06 or scene 00_01'); a.add_argument('--quality',choices=QUALITY,default='preview')
         if name=='render': a.add_argument('--backend',choices=['docker','local'],default='docker'); a.add_argument('--force',action='store_true')
-        else: a.add_argument('--require-voice',action='store_true')
+        else: a.add_argument('--require-voice',action='store_true'); a.add_argument('--no-intro',action='store_true',help='do not prepend the course intro 00_00 to lessons')
     args=p.parse_args()
     if args.cmd=='list':
         for s in load_scenes(): print(f'{s.id}  {s.duration:3}s  {s.title}  [{s.visual}]')
@@ -114,7 +124,7 @@ def main():
         print(f'OK: {len(scenes)} Markdown scenes, {sum(s.duration for s in scenes)} seconds; all visual IDs implemented.')
     elif args.cmd=='render':
         for s in select(args.target): render(s,args.quality,args.backend,args.force)
-    elif args.cmd=='assemble': assemble(select(args.target),args.quality,args.require_voice)
+    elif args.cmd=='assemble': assemble(select(args.target),args.quality,args.require_voice,not args.no_intro)
 if __name__=='__main__':
     try: main()
     except (ValueError,RuntimeError,subprocess.CalledProcessError) as e: print(f'ERROR: {e}',file=sys.stderr); sys.exit(1)
