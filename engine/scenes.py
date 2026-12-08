@@ -59,18 +59,18 @@ def earth(center=LEFT*3.35,r=2.2):
 
 class LectureScene(Scene):
     def construct(self):
-        self.duration=float(os.environ.get('TSF_DURATION','35')); self.elapsed=0.
+        self.total=float(os.environ.get('TSF_DURATION','35')); self.elapsed=0.
         self.visual=os.environ.get('TSF_VISUAL','hook')
         self.heading=fit(txt(os.environ.get('TSF_TITLE','Technische Systeme im Flugzeug'),42),12.8).to_edge(UP,buff=.35)
         self.footer=txt('TSF  /  '+os.environ.get('TSF_ID','00_01')+'   ·   Technische Systeme im Flugzeug',19,MUTED).to_edge(DOWN,buff=.22)
         self.add(self.footer); self.a(FadeIn(self.heading),t=.65)
         getattr(self,'v_'+self.visual)()
-        self.hold(max(.2,self.duration-self.elapsed))
+        self.hold(max(.2,self.total-self.elapsed))
     def a(self,*anims,t=1.15):
         self.play(*anims,run_time=t); self.elapsed+=t
     def hold(self,t):
         if t>0: self.wait(t); self.elapsed+=t
-    def cue(self,f): self.hold(max(0,self.duration*f-self.elapsed))
+    def cue(self,f): self.hold(max(0,self.total*f-self.elapsed))
     def steps(self,items,pos=RIGHT*3.2,gap=.35,width=6,start=.13,end=.75):
         g=stack(items,pos,gap,width)
         for i,m in enumerate(g):
@@ -84,9 +84,11 @@ class LectureScene(Scene):
         labels=['Grundlagen','Barometrie','Kreisel','INS','Flugnavigation','Funk / GNSS','Radar']
         coords=[(-4.8,1.45),(-1.6,1.45),(1.6,1.45),(4.8,1.45),(3.2,-.9),(0,-.9),(-3.2,-.9)]
         for i,(s,(x,y)) in enumerate(zip(labels,coords)):
-            self.cue(.10+.105*i); p=point(x,y); box=RoundedRectangle(width=2.75,height=.82,corner_radius=.15,color=[X,Y,GREEN][i%3]).move_to(p); label=fit(txt(s,27),2.5).move_to(p)
-            if i: self.a(GrowArrow(arrow(point(*coords[i-1])+.52*normalize(p-point(*coords[i-1])),p-.52*normalize(p-point(*coords[i-1])),GRID)),t=.45)
+            self.cue(.10+.105*i); p=point(x,y); box=RoundedRectangle(width=2.4,height=.82,corner_radius=.15,color=[X,Y,GREEN][i%3]).move_to(p); label=fit(txt(s,27),2.2).move_to(p)
             self.a(Create(box),FadeIn(label),t=.75)
+            if i:
+                q=point(*coords[i-1]); d=normalize(p-q); e=min(1.2/max(abs(d[0]),1e-9),.41/max(abs(d[1]),1e-9))+.06  # distance from box centre to its edge, plus gap
+                self.a(GrowArrow(arrow(q+d*e,p-d*e,MUTED)),t=.45)
     def v_pipeline(self):
         labels=['Messgröße','Modell','Rechnung','Interpretation']; cols=[GREEN,X,Y,FG]
         for i,(s,c) in enumerate(zip(labels,cols)):
