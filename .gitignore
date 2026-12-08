@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.work/
+renders/
+media/
+.DS_Store
+videos/**/voiceover/*
+!videos/**/voiceover/.gitkeep
