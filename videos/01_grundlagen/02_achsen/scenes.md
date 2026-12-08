@@ -80,3 +80,16 @@ Flugzustand mit u=80, v=0, w=0 und q=3°/s, Moment M; Auflösung schrittweise, V
 ### Voice-over
 
 Überprüfen wir, ob wir die Notation wirklich verstanden haben. In einem vereinfachten Flugzustand beträgt die körperfeste Vorwärtsgeschwindigkeit achtzig Meter pro Sekunde, die Seiten- und Vertikalgeschwindigkeiten sind null. Gleichzeitig messen wir eine positive Nickrate von drei Grad pro Sekunde. Welche der sechs Geschwindigkeitskomponenten sind ungleich null? Welche Bezeichnung hat das Moment um die Nickachse? Haltet das Video an und schreibt die Komponenten getrennt auf. Die translatorischen Geschwindigkeiten lauten u gleich achtzig, v gleich null und w gleich null. Die Drehrate q beträgt drei Grad pro Sekunde. In unserem isolierten Beispiel sind p und r null. Das Nickmoment heißt M. Die Kraft in Vorwärtsrichtung heißt hingegen X und das Rollmoment L. Kraft, Geschwindigkeit, Moment und Drehrate sind unterschiedliche physikalische Größen. Eine gemessene Nickrate allein sagt nicht, welches Nickmoment gerade wirkt. Dazu wäre ein dynamisches Modell nötig.
+
+## 02_07 — Nächste Folge: Avionik und Cockpit
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Als Nächstes öffnen wir das Cockpit: Wir vergleichen Six Pack und Glascockpit und fragen, welches Instrument welche Frage über den Flugzustand beantwortet.

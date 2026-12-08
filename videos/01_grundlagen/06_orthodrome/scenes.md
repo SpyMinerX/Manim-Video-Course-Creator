@@ -80,3 +80,16 @@ Zwei leicht versetzte Ellipsen mit je eigenem Ursprung und Referenzpunkt; gleich
 ### Voice-over
 
 Ein Referenzellipsoid legt zunächst eine geometrische Form fest. Ein geodätisches Datum beziehungsweise ein Bezugsrahmen legt außerdem fest, wie Koordinaten auf die reale Erde bezogen werden. Zeichnen wir zwei stark vereinfachte, leicht gegeneinander verschobene Ellipsoide. Derselbe Zahlenwert für Breite und Länge kann in unterschiedlichen Bezugssystemen einen anderen realen Punkt bezeichnen. Umgekehrt kann ein fester Ort in zwei Bezugssystemen verschiedene Zahlenwerte erhalten. In älteren Karten findet man etwa European neunzehnhundertfünfzig oder Massawa. Moderne satellitengestützte Navigation arbeitet häufig mit WGS vierundachtzig. Die Unterschiede in unserer Skizze sind absichtlich stark vergrößert; sie stellen keine konkreten Transformationsparameter dar. Für eine exakte Umrechnung sind die jeweiligen Bezugssysteme und geeignete Transformationsparameter erforderlich. Die praktische Konsequenz: Prüft bei Koordinaten immer die Einheit, die Reihenfolge der Werte und das geodätische Bezugssystem. Damit haben wir die geometrische Grundlage für die folgenden Navigationskapitel gelegt.
+
+## 06_07 — Nächste Folge: Barometrische Instrumente
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Mit Kapitel zwei beginnt die Instrumentenkunde: Wir leiten her, wie aus Luftdruck Höhe und Fahrt werden, von der Normalatmosphäre bis zum Höhenmesser.

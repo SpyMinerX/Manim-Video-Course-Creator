@@ -93,3 +93,16 @@ Orte auf 50° N, Δλ=8°; Abweitung und Konvergenz als getrennte Fragen, Rechen
 ### Voice-over
 
 Zwei Orte liegen auf fünfzig Grad nördlicher Breite. Ihre Längengrade unterscheiden sich um acht Grad. Wir wollen zwei Größen näherungsweise bestimmen: den Abstand entlang des Breitenkreises und die Kurskonvergenz. Rechnet zunächst ohne die Lösung einzublenden. Für die Abweitung multiplizieren wir sechzig mit acht und dem Kosinus von fünfzig Grad. Das ergibt etwa dreihundertacht Komma fünf Seemeilen. Für die Kurskonvergenz verwenden wir dagegen den Sinus der mittleren Breite. Acht Grad mal Sinus von fünfzig Grad ergeben ungefähr sechs Komma eins drei Grad. Die Ergebnisse haben verschiedene Einheiten und Bedeutungen: Die Abweitung ist eine Länge, die Konvergenz ein Winkel. Die Formel für die Konvergenz ist eine Näherung. Die tatsächliche Großkreisentfernung und die genauen Anfangs- und Endkurse behandeln wir in der nächsten Folge. Diese Unterscheidung ist wichtiger, als beide Formeln einfach auswendig zu lernen.
+
+## 05_08 — Nächste Folge: Orthodrome und Großkreise
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Zum Abschluss des Kapitels fragen wir, warum der kürzeste Weg zwischen zwei Orten auf der Erde fast nie eine gerade Linie auf der Karte ist.

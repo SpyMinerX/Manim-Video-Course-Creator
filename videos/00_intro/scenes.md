@@ -41,3 +41,16 @@ Messgröße → Modell → Rechnung → Interpretation; abschließender Kurstite
 
 In jeder Folge starten wir mit einem physikalischen Problem. Daraus entwickeln wir ein Modell, leiten die wichtigsten Gleichungen her und wenden sie auf ein Beispiel an. Die Mitschrift dient als Nachschlagewerk. Haltet das Video ruhig an und rechnet selbst mit. Fangen wir mit dem Flugzeug und seinen Achsen an.
 
+
+## 00_04 — Nächste Folge: Bauteile und Steuerflächen
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Als Nächstes schauen wir uns an, aus welchen Bauteilen ein Flugzeug besteht und wie Steuerflächen aus einer Luftströmung gezielte Drehmomente machen.

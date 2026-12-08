@@ -286,3 +286,8 @@ class LectureScene(Scene):
         self.cue(.20); self.a(Create(b),FadeIn(Dot(c+point(.45,.30),color=Y)))
         self.cue(.35); p=c+point(1.48,1.23); q=p+point(.45,.30); self.a(GrowArrow(arrow(c,p,X)),GrowArrow(arrow(c+point(.45,.30),q,Y)),FadeIn(Dot(p,color=X)),FadeIn(Dot(q,color=Y)))
         self.steps([txt('Ellipsoid: geometrische Form',30),txt('Datum: Zuordnung zur realen Erde',29),txt('Gleiche Zahlen können andere Orte meinen.',27,Y),txt('WGS 84 · ED 50 · Massawa',28),txt('Versatz nur symbolisch',25,MUTED)],start=.40,end=.87)
+    def v_teaser(self):
+        c=point(0,-.2); bar=arrow(c+LEFT*3.2,c+RIGHT*3.2,X); bar.set_stroke(width=14); bar.tip.scale(2.2)
+        self.cue(.12); self.a(GrowArrow(bar),t=1.6)
+        self.cue(.45); self.a(FadeIn(txt('Nächste Folge',44,Y).next_to(bar,UP,buff=.5),shift=UP*.15))
+        self.cue(.70); self.a(Indicate(bar,color=Y,scale_factor=1.04),t=1.2)

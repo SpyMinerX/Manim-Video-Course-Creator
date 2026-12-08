@@ -80,3 +80,16 @@ Kompasskreis: rwK 4°, Variation +12°, Deviation −3°; rechne −8°, −5°,
 ### Voice-over
 
 Wir brauchen noch einen Sonderfall, der bei einer Prüfung leicht zu einem Vorzeichenfehler führt: einen Kurs nahe null Grad. Der rechtweisende Kurs beträgt vier Grad, die Missweisung ist zwölf Grad östlich, die Deviation drei Grad westlich. Berechnet zunächst den magnetischen Kurs und dann den Kompasskurs. Wir setzen die östliche Missweisung positiv ein, also vier minus zwölf gleich minus acht Grad. Ein negativer Winkel bedeutet in unserer Darstellung eine Richtung westlich von Nord. Addieren wir dreihundertsechzig Grad, erhalten wir den magnetischen Kurs dreihundertzweiundfünfzig Grad. Die westliche Deviation setzen wir als minus drei Grad ein. Damit lautet die Rechnung minus acht minus minus drei gleich minus fünf Grad. Normalisiert erhalten wir dreihundertfünfundfünfzig Grad. Kontrolliert das Ergebnis geometrisch am Kreis: Der Kompasskurs liegt fünf Grad westlich von seinem Nordbezug. Die Normalisierung verändert nur die Darstellung, nicht die Richtung.
+
+## 04_07 — Nächste Folge: Koordinaten und Entfernungen
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Im nächsten Video legen wir ein Gitter über die Erde und rechnen mit Breite, Länge, Seemeile und der Frage, warum Meridiane zu den Polen zusammenlaufen.

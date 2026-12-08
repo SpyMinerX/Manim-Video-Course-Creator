@@ -80,3 +80,16 @@ Beispiel Höhe 3000 ft konstant, Variometer 0, Fluglage geneigt, Fahrt 100 kt; F
 ### Voice-over
 
 Zum Abschluss betrachten wir vier gleichzeitig angezeigte Werte. Die Höhe beträgt konstant dreitausend Fuß, das Variometer zeigt null, die Fahrt beträgt hundert Knoten und der Kreiselhorizont zeigt eine Querneigung. Widersprechen sich diese Anzeigen? Überlegt kurz, bevor ihr weiterhört. Nein, das ist im Grundsatz möglich: Ein Flugzeug kann in einer Kurve seine Höhe und seine Geschwindigkeit beibehalten. Die Querneigung ist eine Lagegröße; die Höhe und ihre zeitliche Änderung gehören zu einer anderen Messaufgabe. Aus den hier angegebenen Werten lässt sich allerdings nicht die vollständige Bewegung bestimmen. Dafür fehlen beispielsweise Informationen über Kursänderung, Wind und weitere Geschwindigkeitskomponenten. In der Praxis muss man bei widersprüchlichen Anzeigen auch berücksichtigen, ob mehrere Instrumente auf derselben Sensorquelle beruhen. Ein digitaler Bildschirm allein ist kein unabhängiger Sensor. Im nächsten Kapitel betrachten wir die physikalische Druckmessung genauer.
+
+## 03_07 — Nächste Folge: Kompass und Missweisung
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Danach geht es um Richtung: Warum gibt es drei verschiedene Nordrichtungen, und wie wird aus einem rechtweisenden Kurs der Kompasskurs, den wir tatsächlich fliegen?

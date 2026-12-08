@@ -80,3 +80,16 @@ Hebelarm und Kraftvektoren mit 6 m, 12 kN und 10 kN; Rechnung erst nach Denkpaus
 ### Voice-over
 
 Jetzt wenden wir das Hebelarmprinzip auf ein einfaches Zahlenbeispiel an. Beide Auftriebskräfte greifen idealisiert jeweils sechs Meter vom Schwerpunkt entfernt an. Auf der linken Seite wirken zwölf Kilonewton nach oben, auf der rechten zehn Kilonewton. Was ist das resultierende Rollmoment? Haltet das Video kurz an und versucht zunächst, beide Einzelmomente zu bestimmen. Wir verwenden die positive x-Achse nach vorne, y nach rechts und z nach unten. Die Kraft wirkt also in negative z-Richtung. Links ist auch die y-Koordinate negativ. Das Moment um x hat dort ein positives Vorzeichen. Rechts ist es negativ. Wir erhalten zweiundsiebzig minus sechzig Kilonewtonmeter, also plus zwölf Kilonewtonmeter. Das Flugzeug beginnt im Modell nach rechts zu rollen, sofern keine anderen Momente entgegenwirken. Wichtig: Wir haben damit ein Moment berechnet, keinen Rollwinkel. Für die zeitliche Bewegung benötigen wir zusätzlich die Trägheit des Flugzeugs.
+
+## 01_07 — Nächste Folge: Das flugzeugfeste Koordinatensystem
+
+Duration: 12
+Visual: teaser
+
+### Animation
+
+Großer Pfeil nach rechts mit dem Hinweis „Nächste Folge“; Titel der folgenden Folge als Überschrift.
+
+### Voice-over
+
+Im nächsten Video legen wir ein Koordinatensystem ins Flugzeug und klären, was Rollen, Nicken und Gieren mit Drehraten und Freiheitsgraden zu tun haben.
