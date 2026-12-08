@@ -210,3 +210,77 @@ class LectureScene(Scene):
         self.a(Create(line(l,r,X,6)),FadeIn(Dot(c)),GrowArrow(arrow(l,l+UP*2.2,GREEN)),GrowArrow(arrow(r,r+UP*1.8,GREEN)))
         self.add(txt('12 kN',28,GREEN).next_to(l+UP*2.2,UP),txt('10 kN',28,GREEN).next_to(r+UP*1.8,UP),txt('6 m',26).move_to((l+c)/2+DOWN*.4),txt('6 m',26).move_to((r+c)/2+DOWN*.4),txt('y → rechts',25,Y).move_to(c+DOWN*1.3))
         self.steps([txt('Wie groß ist das Rollmoment?',28,Y),eq(r'L=yF_z',45),eq(r'L_l=(-6)(-12)=72\ \mathrm{kNm}',34),eq(r'L_r=6(-10)=-60\ \mathrm{kNm}',34),eq(r'L=+12\ \mathrm{kNm}',45,GREEN),txt('Moment ≠ Winkel',25,MUTED)],start=.17,end=.87)
+    def v_moving_frame(self):
+        c=LEFT*3.4; self.add(arrow(c+DOWN*2,c+UP*2.3,X),arrow(c+LEFT*2,c+RIGHT*2.3,Y),txt('N',28,X).move_to(c+UP*2.6),txt('E',28,Y).move_to(c+RIGHT*2.6))
+        p=plane().scale(.6).move_to(c); v=arrow(c,c+UP*1.9,GREEN); self.a(Create(p),GrowArrow(v))
+        a=eq(r'(v_N,v_E)=(100,0)',40).move_to(RIGHT*3.2+UP*.9); self.cue(.18); self.a(FadeIn(a),FadeIn(eq(r'u=100\ \mathrm{m/s}',40,GREEN).move_to(RIGHT*3.2+DOWN*.2)))
+        self.cue(.40); self.a(Rotate(p,-PI/2,about_point=c),Rotate(v,-PI/2,about_point=c),t=3)
+        self.a(Transform(a,eq(r'(v_N,v_E)=(0,100)',40).move_to(a)))
+        self.cue(.76); self.a(FadeIn(txt('Gleicher Betrag · andere Komponenten',25,MUTED).move_to(RIGHT*3.2+DOWN*1.5)))
+    def v_rate_angle(self):
+        a=Axes(x_range=[0,8,2],y_range=[0,6,2],x_length=5.1,y_length=2.1,tips=False).move_to(point(-3.3,1.3)); b=Axes(x_range=[0,8,2],y_range=[0,24,10],x_length=5.1,y_length=2.1,tips=False).move_to(point(-3.3,-1.45))
+        self.a(Create(a),Create(b)); self.add(txt('p [°/s]',23,X).next_to(a,UP,buff=.05),txt('φ [°]',23,Y).next_to(b,UP,buff=.05),txt('t [s]',22).next_to(b,RIGHT))
+        self.cue(.12); self.a(Create(path([a.c2p(0,5),a.c2p(4,5),a.c2p(4,0),a.c2p(8,0)],X,5)))
+        self.cue(.32); shade=Polygon(a.c2p(0,0),a.c2p(0,5),a.c2p(4,5),a.c2p(4,0),color=X,fill_opacity=.25); self.a(FadeIn(shade),Create(path([b.c2p(0,0),b.c2p(4,20),b.c2p(8,20)],Y,5)),t=2.5)
+        self.steps([eq(r'p=5^\circ/\mathrm{s}',40,X),eq(r'\Delta\phi=\int p\,dt',43),eq(r'5\cdot4=20^\circ',44,Y),txt('p = 0: Winkel bleibt konstant',26)],start=.35,end=.84)
+    def v_dof_quiz(self):
+        self.steps([eq(r'u=80\ \mathrm{m/s},\quad v=w=0',44),eq(r'q=3^\circ/\mathrm{s},\quad p=r=0',44),txt('Welche Komponente? Welches Nickmoment?',31,Y),eq(r'\boldsymbol v_B=(80,0,0)^\mathsf{T}',42,GREEN),eq(r'\boldsymbol\omega_B=(0,3,0)^\mathsf{T}\ [^\circ/\mathrm{s}]',40,GREEN),eq(r'M:\ \text{Nickmoment}\qquad L:\ \text{Rollmoment}',36)],pos=ORIGIN,width=12,gap=.38,start=.07,end=.87)
+    def v_instrument_questions(self):
+        pairs=[('Höhe','Höhenmesser','Höhenänderung','Variometer'),('Fluglage','Kreiselhorizont','Drehbewegung','Wendezeiger'),('Luftgeschwindigkeit','Fahrtmesser','Richtung','Kurskreisel')]
+        for i,(q1,a1,q2,a2) in enumerate(pairs):
+            self.cue(.08+i*.29); y=1.65-i*1.75
+            for j,(q,ans,c) in enumerate([(q1,a1,X),(q2,a2,Y)]):
+                x=-3.3+j*6.6; box=RoundedRectangle(width=5.7,height=1.4,corner_radius=.15,color=c).move_to(point(x,y)); self.a(Create(box),FadeIn(txt(q,26,MUTED).move_to(point(x,y+.32))),FadeIn(txt(ans,33,c).move_to(point(x,y-.30))),t=.85)
+    def v_sensor_chain(self):
+        labels=[('Physik','Druck',X),('Sensor','elektr. Signal',GREEN),('Rechner','Modell',Y),('Anzeige','Fahrt',FG)]
+        for i,(n,s,c) in enumerate(labels):
+            self.cue(.08+i*.19); p=point(-4.8+i*3.2,.5); box=RoundedRectangle(width=2.7,height=1.6,corner_radius=.15,color=c).move_to(p)
+            self.a(Create(box),FadeIn(txt(n,29,c).move_to(p+UP*.33)),FadeIn(txt(s,23).move_to(p+DOWN*.33)))
+            if i<3: self.a(GrowArrow(arrow(p+RIGHT*1.35,p+RIGHT*1.85,MUTED)),t=.5)
+        self.cue(.75); self.a(GrowArrow(arrow(point(-1.6,-2),point(-1.6,-.35),Z)),FadeIn(txt('Fehler im Eingangssignal → Fehler in der Anzeige',29,Z).shift(DOWN*2.5)))
+    def v_pfd_demo(self):
+        c=LEFT*2.9; sky=Rectangle(width=3.5,height=1.2,stroke_width=0,fill_color=X,fill_opacity=.5).move_to(c+UP*.6); ground=Rectangle(width=3.5,height=1.2,stroke_width=0,fill_color='#896740',fill_opacity=.85).move_to(c+DOWN*.6); horizon=VGroup(sky,ground,line(c+LEFT*1.75,c+RIGHT*1.75,FG,4)); self.a(FadeIn(horizon))
+        fixed=VGroup(line(c+LEFT*.7,c+LEFT*.15,Y,5),line(c+RIGHT*.15,c+RIGHT*.7,Y,5),Dot(c,color=Y)); self.add(fixed)
+        for x,s,col in [(-5.4,'100 kt',GREEN),(-.4,'3000 ft',Y)]:
+            p=point(x,0); b=RoundedRectangle(width=1.5,height=3,corner_radius=.1,color=col); b.move_to(p); self.a(Create(b),FadeIn(fit(txt(s,26,col),1.35).move_to(p)))
+        self.cue(.36); self.a(Rotate(horizon,-20*DEGREES,about_point=c),t=2.5); self.bring_to_front(fixed)
+        self.steps([txt('PFD: zentrale Flugführung',30,X),txt('Fluglage · Fahrt · Höhe',27),txt('ND: räumliche Navigation',29,GREEN),txt('ECAM: Systemüberwachung',29,Y),txt('Didaktische Skizze, kein echtes PFD',21,MUTED)],pos=RIGHT*3.4,width=5.5,start=.40,end=.86)
+    def v_instrument_quiz(self):
+        self.steps([txt('Höhe 3000 ft · Variometer 0',42),txt('Fahrt 100 kt · Querneigung',42),txt('Widerspruch?',42,Y),txt('Nein: Kurve bei konstanter Höhe möglich.',35,GREEN),txt('Lage ≠ Höhenänderung',36),txt('Mehrere Anzeigen können dieselbe Sensorquelle nutzen.',27,MUTED)],pos=ORIGIN,width=12,gap=.42,start=.08,end=.87)
+    def v_field_projection(self):
+        c=point(-3.3,.15); self.a(Create(line(c+LEFT*2.3,c+RIGHT*2.3,MUTED)),GrowArrow(arrow(c,c+point(1.7,-1.7),GREEN)))
+        self.cue(.17); self.a(GrowArrow(arrow(c,c+RIGHT*1.7,X)),Create(DashedLine(c+RIGHT*1.7,c+point(1.7,-1.7),color=Z)),Create(Arc(radius=.7,start_angle=-PI/4,angle=PI/4,arc_center=c,color=Y)))
+        self.add(txt('I',29,Y).move_to(c+point(.95,-.37)),txt('Seitenansicht',25).move_to(c+UP*1.2))
+        self.cue(.46); d=point(3.2,.15); self.a(GrowArrow(arrow(d,d+UP*2,X)),GrowArrow(arrow(d,d+point(1,1.73),GREEN)),Create(Arc(radius=.8,start_angle=PI/3,angle=PI/6,arc_center=d,color=Y))); self.add(txt('Draufsicht',25).move_to(d+DOWN*.9),txt('rwN',25,X).move_to(d+UP*2.35),txt('mwN',25,GREEN).move_to(d+point(1.35,1.75)),txt('Mw',27,Y).move_to(d+point(.55,1.05)))
+        self.cue(.8); self.a(FadeIn(txt('Inklination: zur Horizontalen    ·    Missweisung: in der Horizontalen',29).shift(DOWN*2.45)))
+    def v_magnetic_sum(self):
+        c=LEFT*3.4+DOWN*1.3; a=c+UP*3.0; b=a+RIGHT*1.25+DOWN*.35
+        self.a(GrowArrow(arrow(c,a,X)),FadeIn(txt('Erdfeld',25,X).move_to(c+point(-.9,1.5))))
+        self.cue(.22); self.a(GrowArrow(arrow(a,b,Z)),FadeIn(txt('Störfeld',25,Z).next_to((a+b)/2,UP)))
+        self.cue(.4); self.a(GrowArrow(arrow(c,b,GREEN)),Create(Arc(radius=.8,start_angle=np.arctan2(2.65,1.25),angle=PI/2-np.arctan2(2.65,1.25),arc_center=c,color=Y)))
+        self.steps([eq(r'\boldsymbol B_{\rm res}=\boldsymbol B_{\rm Erde}+\boldsymbol B_{\rm St\ddot or}',34),txt('Kompass folgt der Resultierenden',28,GREEN),txt('Deviation kann kursabhängig sein',28,Y),txt('Korrektur: Deviationstabelle',26,MUTED)],start=.44,end=.87)
+    def v_wrap_course(self):
+        c=LEFT*3.4; self.add(Circle(radius=2,color=GRID).move_to(c))
+        for angle,label,col,radius in [(0,'rwN',X,2),(12,'mwN',GREEN,1.8),(9,'KN',Z,1.55),(4,'Kurs',Y,1.95)]:
+            tip=c+radius*point(np.sin(angle*DEGREES),np.cos(angle*DEGREES)); self.a(GrowArrow(arrow(c,tip,col)),t=.7)
+        self.steps([eq(r'\mathrm{rwK}=4^\circ,\quad M_w=+12^\circ',38),eq(r'Dev=-3^\circ',40),txt('Pause: Kurse berechnen',28,Y),eq(r'\mathrm{mwK}=4-12=-8^\circ\equiv352^\circ',34,GREEN),eq(r'\mathrm{KK}=-8-(-3)=-5^\circ\equiv355^\circ',33,Y),txt('Normalisieren auf [0°, 360°)',24,MUTED)],start=.10,end=.87)
+    def v_nm_derivation(self):
+        c=LEFT*3.4; self.a(Create(Circle(radius=2,color=X).move_to(c)),GrowArrow(arrow(c,c+RIGHT*2,GREEN)))
+        self.cue(.2); self.a(Create(Arc(radius=2,start_angle=0,angle=.32,arc_center=c,color=Y,stroke_width=8)),Create(line(c,c+2*point(np.cos(.32),np.sin(.32)),Y)),FadeIn(txt('1′ (stark vergrößert)',24,Y).move_to(c+UP*2.5)))
+        self.steps([eq(r'U=2\pi r\approx40075.017\ \mathrm{km}',37),eq(r'360\cdot60=21600',39),eq(r'\frac{40075.017}{21600}\ \mathrm{km}\approx1855.3\ \mathrm m',34,Y),eq(r'1\ \mathrm{NM}=1852\ \mathrm m',40,GREEN),txt('Definition ≠ Kugelnäherung',26,MUTED)],start=.24,end=.85)
+    def v_departure_geometry(self):
+        c=LEFT*3.4; phi=60*DEGREES; r=2.25; p=c+r*point(np.cos(phi),np.sin(phi)); d=c+RIGHT*r*np.cos(phi)
+        self.a(Create(Circle(radius=r,color=GRID).move_to(c)),Create(line(c+LEFT*r,c+RIGHT*r,X)),GrowArrow(arrow(c,p,GREEN)))
+        self.cue(.2); self.a(Create(DashedLine(d,p,color=MUTED)),GrowArrow(arrow(c,d,Y)),Create(Arc(radius=.65,start_angle=0,angle=phi,arc_center=c,color=Y))); self.add(eq(r'\varphi',32,Y).move_to(c+point(.83,.45)),eq(r'r',34,GREEN).move_to((c+p)/2+LEFT*.3))
+        self.steps([eq(r'r_\varphi=r\cos\varphi',45,Y),eq(r'p=r_\varphi|\Delta\lambda_{\rm rad}|',41),eq(r'p\approx60|\Delta\lambda_{\rm deg}|\cos\varphi',35),eq(r'\cos60^\circ=\frac12',43,GREEN),txt('Breitenkreisbogen, nicht Großkreis',24,MUTED)],start=.24,end=.86)
+    def v_geo_quiz(self):
+        self.steps([eq(r'\varphi=50^\circ,\quad |\Delta\lambda|=8^\circ',45),txt('Pause: Abweitung und Konvergenz?',35,Y),eq(r'p\approx60\cdot8\cos50^\circ',43),eq(r'p\approx308.5\ \mathrm{NM}',46,GREEN),eq(r'c\approx8^\circ\sin50^\circ\approx6.13^\circ',42,X),txt('Länge ≠ Winkel',30,MUTED)],pos=ORIGIN,width=12,gap=.38,start=.09,end=.87)
+    def v_dot_derivation(self):
+        c=LEFT*3.65+DOWN*.4; a=c+point(2.1,.4); b=c+point(.5,2.1)
+        self.a(Create(Circle(radius=2.15,color=GRID).move_to(c)),GrowArrow(arrow(c,a,X)),GrowArrow(arrow(c,b,GREEN)),Create(Arc(radius=.85,start_angle=np.arctan2(.4,2.1),angle=np.arctan2(2.1,.5)-np.arctan2(.4,2.1),arc_center=c,color=Y))); self.add(eq(r'\sigma',35,Y).move_to(c+point(.8,.8)))
+        self.steps([eq(r'\hat{\boldsymbol r}_1\cdot\hat{\boldsymbol r}_2=\cos\sigma',41),eq(r'\hat{\boldsymbol r}=(\cos\varphi\cos\lambda,\cos\varphi\sin\lambda,\sin\varphi)',31),eq(r'\cos\lambda_1\cos\lambda_2+\sin\lambda_1\sin\lambda_2=\cos\Delta\lambda',30),eq(r'\cos\sigma=\sin\varphi_1\sin\varphi_2+\cos\varphi_1\cos\varphi_2\cos\Delta\lambda',31,GREEN),eq(r's=r\arccos(\hat{\boldsymbol r}_1\cdot\hat{\boldsymbol r}_2)',37,Y)],start=.13,end=.85)
+    def v_datum_demo(self):
+        c=LEFT*3.4; a=Ellipse(width=4.2,height=3.5,color=X).move_to(c); b=Ellipse(width=4.2,height=3.5,color=Y).move_to(c+point(.45,.30)); self.a(Create(a),FadeIn(Dot(c,color=X)))
+        self.cue(.20); self.a(Create(b),FadeIn(Dot(c+point(.45,.30),color=Y)))
+        self.cue(.35); p=c+point(1.48,1.23); q=p+point(.45,.30); self.a(GrowArrow(arrow(c,p,X)),GrowArrow(arrow(c+point(.45,.30),q,Y)),FadeIn(Dot(p,color=X)),FadeIn(Dot(q,color=Y)))
+        self.steps([txt('Ellipsoid: geometrische Form',30),txt('Datum: Zuordnung zur realen Erde',29),txt('Gleiche Zahlen können andere Orte meinen.',27,Y),txt('WGS 84 · ED 50 · Massawa',28),txt('Versatz nur symbolisch',25,MUTED)],start=.40,end=.87)
