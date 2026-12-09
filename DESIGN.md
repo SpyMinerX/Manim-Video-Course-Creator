@@ -12,7 +12,7 @@ Every scene, intro, teaser and new episode follows these rules. The code lives i
 ## Structure of a lesson
 1. **Intro `00_00`** (about 19 s, with music) is prepended to every lesson by `render.py assemble` (use `--no-intro` to skip).
 2. The scenes of the lesson.
-3. **Teaser scene** (`<ep>_07`, visual `teaser`, 12 s): one spoken sentence about the next lesson, big arrow and "Nächste Folge".
+3. **Teaser scene** (last scene, visual `teaser`, 12 s): one spoken sentence about the next lesson. It doubles as the YouTube end screen: a 16:9 frame labelled "Nächste Folge" (left) and, on the right, the SpyMiner logo (`spyminer_logo`, black on a light badge; the only black in the course) with one circle per website link (`SITE_LINKS` in `engine/common.py`, currently spyminer.dev/lectures/tsf). After upload, put the end-screen elements over them in YouTube Studio ("video" on the frame, "link" on each circle) for the whole 12 s.
 
 ## Motion and timing
 - Every animation goes through `self.a(...)` and every pause through `self.cue(fraction)` / `self.at(seconds)`, so the scene ends exactly at its `Duration`.

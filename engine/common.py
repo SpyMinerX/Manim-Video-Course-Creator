@@ -5,6 +5,14 @@ from manim import *
 
 BG='#101820'; FG='#E9F0F5'; MUTED='#9CAFBF'; X='#58B8E8'; Y='#FFCF66'; Z='#E98491'; GREEN='#67D9AB'; GRID='#344958'
 config.background_color=BG
+# Links shown on the teaser end screen (v_teaser): (label, URL as displayed). One placeholder circle per entry, max. 2.
+SITE_LINKS=[('Vorlesung online','spyminer.dev/lectures/tsf')]
+
+def spyminer_logo(width=1.0, color=BLACK):
+    """SpyMiner logo: closed bow-tie path TL -> BR -> TR -> BL with a thick stroke and round outer corners.
+    Built at its final size because stroke width (1 unit = 100) does not scale with the mobject."""
+    t=.11*width; w=width/2-t/2; h=.36*width-t/2
+    return Polygon(point(-w,h),point(w,-h),point(w,h),point(-w,-h),color=color,stroke_width=t*100,joint_type=LineJointType.ROUND)
 
 def txt(s, size=34, color=FG): return Text(s,font_size=size,color=color)
 def eq(s, size=42, color=FG): return MathTex(s,font_size=size,color=color)

@@ -101,10 +101,21 @@ class LectureScene(Ch01, Ch02, Ch03, Ch04, Ch05, Ch06, Ch07, Scene):
         chain=fit(txt('Grundlagen → Barometrie → Kreisel → INS → Navigation → Funk / GNSS → Radar',26,MUTED),12.4).move_to(point(0,-2.6))
         self.cue(.80); self.a(FadeIn(chain,shift=UP*.1),t=1.0)
     def v_teaser(self):
-        c=point(0,-.2); bar=arrow(c+LEFT*3.2,c+RIGHT*3.2,X); bar.set_stroke(width=14); bar.tip.scale(2.2)
-        self.cue(.12); self.a(GrowArrow(bar),t=1.6)
-        self.cue(.45); self.a(FadeIn(txt('Nächste Folge',44,Y).next_to(bar,UP,buff=.5),shift=UP*.15))
-        self.cue(.70); self.a(Indicate(bar,color=Y,scale_factor=1.04),t=1.2)
+        # End screen: the 16:9 frame (left) and the circles (right) are placeholders. After upload, place the YouTube
+        # end-screen elements over them in YouTube Studio: "video" on the frame, "link" on each circle (SITE_LINKS).
+        vid=RoundedRectangle(width=5.6,height=3.15,corner_radius=.18,color=X,stroke_width=5).move_to(point(-3.3,-.45))
+        play=Triangle(color=X,fill_opacity=.3,stroke_width=3).scale(.42).rotate(-PI/2).move_to(vid)
+        head=txt('Nächste Folge',40,Y).next_to(vid,UP,buff=.35)
+        links=SITE_LINKS[:2]; xs=[3.6] if len(links)<2 else [2.3,4.9]
+        circles=VGroup(*[Circle(radius=1.0,color=GREEN,stroke_width=5).move_to(point(x,-.15)) for x in xs])
+        labels=VGroup(*[VGroup(txt(name,28,GREEN),fit(txt(url,24,FG),3.0 if len(links)<2 else 2.5)).arrange(DOWN,buff=.12).next_to(c,DOWN,buff=.25) for c,(name,url) in zip(circles,links)])
+        # Black logo on a light badge, otherwise it vanishes on the dark background.
+        badge=VGroup(RoundedRectangle(width=1.05,height=.8,corner_radius=.14,color=FG,fill_color=FG,fill_opacity=1,stroke_width=2),spyminer_logo(.75))
+        side=VGroup(badge,txt('SpyMiner',36,FG)).arrange(RIGHT,buff=.3).move_to(point(3.6,head.get_y()))
+        self.cue(.06); self.a(Create(vid),FadeIn(play),t=1.2)
+        self.cue(.18); self.a(FadeIn(head,shift=UP*.15),t=.9)
+        self.cue(.42); self.a(FadeIn(side,shift=UP*.15),Create(circles),FadeIn(labels,shift=UP*.1),t=1.2)
+        self.cue(.70); self.a(Indicate(vid,color=Y,scale_factor=1.03),t=1.0)
     def at(self,t): self.hold(max(0,t-self.elapsed))
     def tunnel(self,m,s0,s1,o0,o1,rate=smooth):
         """Scale m about the origin from s0 to s1 while fading its opacity o0 -> o1, keeping each part's own fill/stroke opacity."""
