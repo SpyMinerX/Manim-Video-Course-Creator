@@ -910,10 +910,10 @@ class Ch06:
                     txt('Verschiebung = Laufzeit', 24, GREEN), txt('eigener Code je Satellit', 24, X)], pos=point(4.75, .3), width=3.8, gap=.5, start=.1, end=.9)
         rng = np.random.default_rng(11); N = 31; code = rng.choice([-1, 1], N); D = 7; x0, W, cw = -6.0, 16, .5
         def sq(off, y, col):
-            pts = []; t = 0.
-            while t < W:
-                k = int(np.floor(t-off)); v = code[k % N]; t2 = min(W, np.floor(t-off)+1+off)
-                pts += [point(x0+t*cw, y+.3*v), point(x0+t2*cw, y+.3*v)]; t = t2
+            # chip edges at k+off; explicit edge list (a running float position can stall on rounding)
+            ed = [0.]+[k+off for k in range(int(np.floor(-off)), int(np.ceil(W-off))+1) if 1e-6 < k+off < W-1e-6]+[float(W)]; pts = []
+            for a, b in zip(ed, ed[1:]):
+                v = code[int(np.floor((a+b)/2-off)) % N]; pts += [point(x0+a*cw, y+.3*v), point(x0+b*cw, y+.3*v)]
             return path(pts, col, 3)
         self.a(Create(sq(D, 1.7, X)), FadeIn(lab('empfangen', point(-5.3, 2.3), 22, X)), t=1.2)
         s = ValueTracker(0); rep = always_redraw(lambda: sq(s.get_value(), .35, Y))

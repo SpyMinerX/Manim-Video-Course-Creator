@@ -4,7 +4,7 @@ Eigenständige, deutschsprachige Hochschul-Videoreihe zu **Technische Systeme im
 
 ## Laufzeit und Lehrformat
 
-Sechs Lehrfolgen von 5:53 bis 6:23 (Kapitel 1 insgesamt 36:35), dazu ein kurzer Trailer (1:17). Die 40 Szenen ergeben 37:52 Soll-Laufzeit. Gesprochenes Tempo ca. 100–105 Wörter pro Minute für die Lehrfolgen einschließlich Denkpausen; tatsächliche Laufzeit hängt von der Aufnahme ab. Die zusätzlichen Szenen zeigen konkrete Rechenbeispiele, Herleitungen und physikalische Zusammenhänge. Kapitel 2–7 sind für 5–10 Minuten je Folge geplant.
+Vierzig Lehrfolgen in sieben Kapiteln (je etwa 5–12 Minuten, zusammen 5:56:44) plus das Einführungsvideo „Was ist dieser Kurs?“ (4:30). Die 379 Szenen ergeben 6:01:14 Soll-Laufzeit; jede Lehrfolge beginnt beim Zusammenfügen zusätzlich mit dem Intro (0:19). Gesprochenes Tempo ca. 100–105 Wörter pro Minute für die Lehrfolgen einschließlich Denkpausen; tatsächliche Laufzeit hängt von der Aufnahme ab. Die zusätzlichen Szenen zeigen konkrete Rechenbeispiele, Herleitungen und physikalische Zusammenhänge.
 
 ## Quickstart (Docker, empfohlen)
 
@@ -45,16 +45,16 @@ python render.py assemble 00 --quality preview --require-voice
 
 Ohne `--require-voice` fügt das Programm bei fehlender Sprachaufnahme Stille ein. Kürzere Aufnahmen werden mit Stille ergänzt. Längere Aufnahmen werden nicht abgeschnitten: Das letzte Bild wird gehalten. Für eine genauere Synchronisierung passe `Duration:` in der jeweiligen Markdown-Szene an deine Sprachaufnahme an, rendere sie mit `--force` neu und erstelle den Zusammenschnitt erneut. Interne Animationen orientieren sich an relativen Zeitpunkten der Szenendauer. Für präzises Timing innerhalb eines Satzes die `cue()`-Zeitpunkte in `engine/scenes.py` ändern oder im Schnittprogramm nacharbeiten. Die Markdown-Animationsbeschreibung ist ein Storyboard, kein frei interpretierbarer Animationscode.
 
-## Kapitel 1 rendern
+## Rendern
 
 ```sh
 # Nur ein Video (Flugzeugachsen)
 python render.py render 02 --quality preview
 python render.py assemble 02 --quality preview
 
-# Gesamtes Kapitel 1 (sechs separate Videos, ohne Intro)
-python render.py render chapter1 --quality final
-python render.py assemble chapter1 --quality final --require-voice
+# Ein ganzes Kapitel (chapter1 … chapter7; jede Folge beginnt mit dem Intro 00_00)
+python render.py render chapter2 --quality final
+python render.py assemble chapter2 --quality final --require-voice
 
 # Alles inklusive Intro
 python render.py render all --quality final
@@ -70,7 +70,10 @@ README.md
 VIDEO_VERZEICHNIS.md              # Gesamtplanung der sieben Kapitel
 render.py                        # CLI: list, check, render, assemble
 requirements.txt
-engine/scenes.py                  # Manim: 40 visuelle Szenen
+engine/common.py                  # Farben und Zeichenhelfer
+engine/scenes.py                  # LectureScene, Folge 00, Intro, Teaser
+engine/ch01.py … ch07.py          # Visuals je Kapitel
+tools/make_intro_music.py         # synthetische Intro-Musik
 videos/
   00_intro/scenes.md
   00_intro/voiceover/
@@ -82,17 +85,17 @@ videos/
     05_koordinaten/scenes.md
     06_orthodrome/scenes.md
     ... jeweils voiceover/
-  02_barometrie/                  # geplant, noch keine Szenen
-  03_kreisel/
-  04_ins/
-  05_flugnavigation/
-  06_funknavigation/
-  07_radar/
+  02_barometrie/07_normalatmosphaere/ … 12_variometer_fehler/
+  03_kreisel/13_drehimpuls/ … 16_kreiselhorizont/
+  04_ins/17_messgroessen/ … 22_ecef_ned/
+  05_flugnavigation/23_luftfahrtkarten/ … 26_flugplanung/
+  06_funknavigation/27_ndb_adf/ … 34_dgps_sbas_gbas/
+  07_radar/35_primaerradar/ … 40_slar_sar/
 renders/                          # automatisch erstellt
 .work/                            # Manim-Zwischendateien
 ```
 
-Die Markdown-Szenen enthalten stabile Szenen-ID, Titel, Soll-Dauer in Sekunden, eine Visual-ID, Animationsbeschreibung und ausformulierten Sprechertext. Um eine weitere Szene hinzuzufügen, kopiere eine Szene, vergib eine neue ID und implementiere eine Methode `v_<visual>` in `LectureScene`. Neue Episoden brauchen eine eindeutige zweistellige Nummer in der ersten Markdown-Zeile. `python render.py check` kontrolliert Zuordnung, doppelte IDs und fehlende Texte. Bei visuellen Fehlern direkt die Python-Szene bearbeiten.
+Die Markdown-Szenen enthalten stabile Szenen-ID, Titel, Soll-Dauer in Sekunden, eine Visual-ID, Animationsbeschreibung und ausformulierten Sprechertext. Um eine weitere Szene hinzuzufügen, kopiere eine Szene, vergib eine neue ID und implementiere eine Methode `v_<visual>` in der Kapiteldatei `engine/chNN.py`. Gestaltungsregeln: [DESIGN.md](DESIGN.md). Neue Episoden brauchen eine eindeutige zweistellige Nummer in der ersten Markdown-Zeile. `python render.py check` kontrolliert Zuordnung, doppelte IDs und fehlende Texte. Bei visuellen Fehlern direkt die Python-Szene bearbeiten.
 
 ## Gestaltungsregeln
 
