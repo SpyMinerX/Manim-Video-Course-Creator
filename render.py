@@ -18,25 +18,34 @@ class SceneSpec:
             if p.is_file(): return p
         return None
 
-def load_scenes():
+def load_scenes(strict=True):
     all_scenes=[]
     for md in sorted(VIDEOS.rglob('scenes.md')):
+        try: all_scenes+=parse_scenes(md)
+        except ValueError as e:
+            if strict: raise
+            print(f'WARNING: skipping {md.relative_to(ROOT)}: {e}',file=sys.stderr)
+    if len({s.id for s in all_scenes})!=len(all_scenes): raise ValueError('Duplicate scene ID')
+    return all_scenes
+
+def parse_scenes(md):
+        all_scenes=[]
         raw=md.read_text(encoding='utf-8'); ep=re.match(r'#\s+(\d\d)\s+·\s+(.+)',raw)
         if not ep: raise ValueError(f'Invalid episode heading: {md}')
         chunks=re.split(r'^## (\d\d_\d\d) — (.+)\s*$',raw,flags=re.M)
         if len(chunks)<4: raise ValueError(f'No scenes in {md}')
         for i in range(1,len(chunks),3):
             sid,title,body=chunks[i:i+3]
-            m=re.search(r'^Duration: (\d+)\s*\nVisual: ([a-z_]+)\s*$',body,re.M)
-            if not m or int(m[1])<10 or not sid.startswith(ep[1]+'_'): raise ValueError(f'Bad metadata: {sid}')
+            m=re.search(r'^Duration: (\d+)\s*\nVisual: ([a-z0-9_]+)\s*$',body,re.M)
+            if not m or int(m[1])<10 or not sid.startswith(ep[1]+'_'): raise ValueError(f'Bad metadata in {sid}: need "Duration: <int >= 10>" then "Visual: <[a-z0-9_]+>" and an ID starting with the episode number')
             a,v=body.split('### Animation',1)[1].split('### Voice-over',1)
             if not v.strip() or not a.strip(): raise ValueError(f'Empty script: {sid}')
             all_scenes.append(SceneSpec(sid,title,int(m[1]),m[2],v.strip(),a.strip(),ep[1],md.parent))
-    if len({s.id for s in all_scenes})!=len(all_scenes): raise ValueError('Duplicate scene ID')
-    return all_scenes
+        return all_scenes
 
 def select(target):
-    r=[s for s in load_scenes() if target in ('all','chapter1') and (target=='all' or s.episode!='00') or target==s.episode or target==s.id]
+    def chapter(s): return 0 if s.folder.parent==VIDEOS else int(s.folder.parent.name[:2])
+    r=[s for s in load_scenes(strict=False) if target=='all' or target==s.episode or target==s.id or target==f'chapter{chapter(s)}']
     if not r: raise ValueError(f'Unknown target {target}; use python render.py list')
     return r
 
@@ -82,7 +91,7 @@ def assemble(scenes,q,require_voice=False,intro=True):
     for episode in sorted({s.episode for s in scenes}):
         group=[s for s in scenes if s.episode==episode]; dest=OUT/q/episode; output=dest/(f'{episode}_complete.mp4' if len(group)==len(select(episode)) else f'{group[0].id}_voiced.mp4')
         if intro and episode!='00' and group[0].id.endswith('_01'):  # every complete lesson starts with the course intro (scene 00_00)
-            title=next(x for x in load_scenes() if x.id==INTRO_ID)
+            title=next(x for x in load_scenes(strict=False) if x.id==INTRO_ID)
             if not clip_path(title,q).exists(): raise RuntimeError(f'Missing intro clip {INTRO_ID}. Run: render.py render {INTRO_ID}')
             group=[title]+group
         entries=[]; offset=0.
@@ -111,7 +120,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('list',help='List episode and scene IDs'); sub.add_parser('check',help='Validate Markdown and visual method coverage')
     for name in ['render','assemble']:
-        a=sub.add_parser(name); a.add_argument('target',help='all, chapter1, episode 00–06 or scene 00_01'); a.add_argument('--quality',choices=QUALITY,default='preview')
+        a=sub.add_parser(name); a.add_argument('target',help='all, chapter1…chapter7, episode 00–40 or scene 00_01'); a.add_argument('--quality',choices=QUALITY,default='preview')
         if name=='render': a.add_argument('--backend',choices=['docker','local'],default='docker'); a.add_argument('--force',action='store_true')
         else: a.add_argument('--require-voice',action='store_true'); a.add_argument('--no-intro',action='store_true',help='do not prepend the course intro 00_00 to lessons')
     args=p.parse_args()
@@ -119,7 +128,7 @@ def main():
         for s in load_scenes(): print(f'{s.id}  {s.duration:3}s  {s.title}  [{s.visual}]')
     elif args.cmd=='check':
         import ast
-        scenes=load_scenes(); methods={n.name[2:] for n in ast.walk(ast.parse(ENGINE.read_text())) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}; missing={s.visual for s in scenes}-methods
+        scenes=load_scenes(); methods={n.name[2:] for n in ast.walk(ast.parse('\n'.join(f.read_text() for f in sorted(ENGINE.parent.glob('*.py'))))) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}; missing={s.visual for s in scenes}-methods
         if missing: raise ValueError(f'No Manim implementation: {missing}')
         print(f'OK: {len(scenes)} Markdown scenes, {sum(s.duration for s in scenes)} seconds; all visual IDs implemented.')
     elif args.cmd=='render':

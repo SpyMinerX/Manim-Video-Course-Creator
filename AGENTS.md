@@ -17,5 +17,6 @@ python tools/make_intro_music.py                         # regenerate the intro 
 
 ## Rules for changes
 - Adding or removing a scene changes the counts in `tests/test_course.py` and the numbers in the README; update both.
-- Scene IDs are `<episode>_<nn>` and the visual method is `v_<visual>` in `LectureScene`.
+- Scene IDs are `<episode>_<nn>` and the visual method is `v_<visual>`. Engine layout: `engine/common.py` (colours, helpers), `engine/scenes.py` (`LectureScene` core, episode 00, intro, teaser), `engine/chNN.py` (one mixin class per chapter 1–7). Put new visuals in the chapter's file.
+- Chapter agents: the brief is `.claude/agents/chapter-author.md`; the lecture notes in `~/Documents/Uni/THI/Mitschriften/FFI-TSF/kapitel/` are the source of truth.
 - Never commit `renders/`, `.work/` or voice-over recordings (they are git-ignored).

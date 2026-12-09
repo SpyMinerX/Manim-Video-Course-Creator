@@ -4,38 +4,38 @@ Quelle: [TSF Kapitel 1](https://github.com/SpyMinerX/FFI-TSF/blob/main/kapitel/0
 
 ## 05_01 — Breite und Länge
 
-Duration: 40
+Duration: 51
 Visual: globe
 
 ### Animation
 
-Projizierte Kugel mit Äquator, Nullmeridian, Punkt und getrennten Winkelbögen; Kugelmodell explizit markieren.
+Projizierte Kugel mit Äquator und Nullmeridian; Beispielort Kiel (54° N, 10° E) mit Breitenbogen und Längenbogen; Wertebereiche und Reihenfolge.
 
 ### Voice-over
 
-Auf einer idealisierten Kugel geben wir eine Position durch geografische Breite Phi und geografische Länge Lambda an. Die Breite wird vom Äquator nach Norden positiv und nach Süden negativ gemessen. Die Länge wird vom Nullmeridian nach Osten positiv und nach Westen negativ gemessen. In diesem Kugelmodell gehen beide Winkel vom Erdmittelpunkt aus. Auf einem Ellipsoid wird die geodätische Breite über die Flächennormale definiert. Bei einem Koordinatenpaar nennen wir zuerst die Breite und dann die Länge.
+Positionen auf der Erdoberfläche geben wir durch die geografische Breite Phi, englisch Latitude, und die geografische Länge Lambda, Longitude, an. Die Breite wird vom Äquator aus bis plus oder minus neunzig Grad gemessen: Nord positiv, Süd negativ. Die Länge wird vom Nullmeridian durch Greenwich nach Osten oder Westen bis hundertachtzig Grad gezählt: Ost positiv, West negativ. Bei einem Koordinatenpaar steht zuerst die Breite, dann die Länge. Das Beispiel der Vorlesung: Kiel liegt ungefähr bei vierundfünfzig Grad Nord und zehn Grad Ost. Für genaue Angaben braucht man Minuten und Sekunden oder Dezimalminuten.
 
 ## 05_02 — Grad, Minuten und Sekunden
 
-Duration: 39
+Duration: 61
 Visual: dms
 
 ### Animation
 
-DMS-Terme einzeln in Dezimalgrad umwandeln; Kontrollaufgabe nach kurzer Pause.
+Umrechnungsformel; Beispiele der Vorlesung 9°30'30'' N, 12°45'15'' W (negativ) und 49°29,92' nacheinander.
 
 ### Voice-over
 
-Ein Grad besteht aus sechzig Winkelminuten, eine Winkelminute aus sechzig Winkelsekunden. Deshalb teilen wir Minuten durch sechzig und Sekunden durch dreitausendsechshundert. Für neun Grad, dreißig Minuten und dreißig Sekunden Nord ergibt sich neun Komma fünf null acht drei drei Grad. Bei West oder Süd bekommt der gesamte Betrag ein negatives Vorzeichen. Rechnet als Übung neunundvierzig Grad und neunundzwanzig Komma zweiundneunzig Minuten um. Das Ergebnis ist neunundvierzig Komma vier neun acht sechs sieben Grad, gerundet neunundvierzig Komma vier neun neun Grad.
+Ein Grad besteht aus sechzig Winkelminuten, eine Winkelminute aus sechzig Winkelsekunden. Deshalb teilen wir Minuten durch sechzig und Sekunden durch dreitausendsechshundert. Für neun Grad, dreißig Minuten und dreißig Sekunden Nord ergibt sich neun Komma fünf null acht drei drei Grad, gerundet neun Komma fünf eins Grad Nord. Bei West oder Süd bekommt der gesamte Betrag ein negatives Vorzeichen: Zwölf Grad, fünfundvierzig Minuten und fünfzehn Sekunden West sind ungefähr minus zwölf Komma sieben fünf vier eins sieben Grad. Rechnet als Übung neunundvierzig Grad und neunundzwanzig Komma zweiundneunzig Minuten um. Hier gibt es keine Sekunden; wir teilen nur die Dezimalminuten durch sechzig und erhalten ungefähr neunundvierzig Komma vier neun neun Grad.
 
 ## 05_03 — Seemeile und Abweitung
 
-Duration: 46
+Duration: 41
 Visual: departure
 
 ### Animation
 
-Zwei Breitenkreise und zwei Meridianbögen; Radiusprojektion und Kosinusformel, Beispiel 0°/60°.
+Zwei Breitenkreisbögen gleicher Längendifferenz am Äquator und bei 60° N; Kosinusformel und Zahlenbeispiel.
 
 ### Voice-over
 
@@ -43,16 +43,16 @@ Die Seemeile ist exakt als eintausendachthundertzweiundfünfzig Meter definiert.
 
 ## 05_04 — Meridiankonvergenz
 
-Duration: 37
+Duration: 77
 Visual: convergence
 
 ### Animation
 
-Polnahe Meridianlinien mit lokalen Nordpfeilen; Formel und Beispiel, Näherungszeichen betonen.
+Zwei Meridiane auf dem Globus; am Äquator parallele Nordpfeile (c = 0); bei 60° N laufen die Tangenten an die Meridiane in einem Punkt über dem Pol zusammen (c > 0); Formel mit mittlerer Breite und Beispiel New York – London.
 
 ### Voice-over
 
-Meridiane laufen zu den Polen hin zusammen. Das bedeutet, dass auch die lokalen Nordrichtungen an verschiedenen Orten nicht parallel sind. Für eine begrenzte Strecke lässt sich die Kurskonvergenz näherungsweise als Längendifferenz mal Sinus der mittleren Breite berechnen. Bei zehn Grad Längendifferenz und sechzig Grad mittlerer Breite erhalten wir ungefähr acht Komma sechs sechs Grad. Diese Näherung ersetzt bei großen Distanzen nicht die exakte Rechnung der Anfangs- und Endkurse.
+Meridiane laufen an den Polen zusammen; sie sind nicht parallel. Das bedeutet, dass auch die lokalen Nordrichtungen an verschiedenen Orten nicht parallel sind. Am Äquator zeigen die Nordpfeile zweier Meridiane in dieselbe Richtung: Die Konvergenz ist null. Weiter im Norden laufen die Tangenten an die Meridiane in einem Punkt über dem Pol zusammen, und am Pol selbst entspricht die Konvergenz der Längendifferenz. Für die näherungsweise Kurskonvergenz gilt deshalb: c ist ungefähr Delta Lambda mal Sinus Phi m. Delta Lambda ist die Längendifferenz in Grad, Phi m die mittlere Breite, also der Mittelwert der beiden Breiten. Das Beispiel der Vorlesung ist New York nach London: Delta Lambda ist vierundsiebzig Komma eins sieben fünf Grad, Phi m sechsundvierzig Komma null fünf sieben Grad. Damit wird c ungefähr dreiundfünfzig Komma vier eins Grad. Anfangs- und Endkurs können sich also deutlich unterscheiden.
 
 
 ## 05_05 — Vom Erdradius zur Seemeile
@@ -62,11 +62,11 @@ Visual: nm_derivation
 
 ### Animation
 
-Kreisbogen mit 1 Winkelminute, U=2πr, Division durch 360·60, Vergleich mit exakter Definition.
+Kreisbogen mit 1 Winkelminute, Äquatorradius, U = 2πr, Division durch 360·60 = 21 600, Ergebnis 1,8553 km gegen exakte Definition 1852 m.
 
 ### Voice-over
 
-Woher kommt der Zusammenhang zwischen Winkel und Seemeile? Wir nehmen zunächst eine Kugel mit dem Äquatorradius aus der Mitschrift. Ihr Umfang beträgt zwei Pi mal Radius, ungefähr vierzigtausendfünfundsiebzig Kilometer. Eine volle Umdrehung hat dreihundertsechzig Grad; jeder Grad enthält sechzig Winkelminuten. Wenn wir den Umfang durch einundzwanzigtausendsechshundert teilen, erhalten wir für eine Winkelminute etwa eintausendachthundertfünfundfünfzig Meter. Das liegt nahe am Definitionswert der Seemeile, aber nicht genau darauf. Die internationale Seemeile ist exakt eintausendachthundertzweiundfünfzig Meter lang. Außerdem ist die Erde keine perfekte Kugel. Wir verwenden die Zuordnung von sechzig Seemeilen pro Grad in den folgenden Näherungen bewusst als praktische Rechenregel. Achtet darauf, bei einer exakten Umrechnung die definierte Seemeile zu verwenden und bei einer geometrischen Modellrechnung die Radiusannahme anzugeben.
+Woher kommt der Zusammenhang zwischen Winkel und Seemeile? Wir nehmen zunächst eine Kugel mit dem Äquatorradius aus der Mitschrift, sechstausenddreihundertachtundsiebzig Komma eins drei sieben Kilometer. Ihr Umfang beträgt zwei Pi mal Radius, ungefähr vierzigtausendfünfundsiebzig Kilometer. Eine volle Umdrehung hat dreihundertsechzig Grad; jeder Grad enthält sechzig Winkelminuten. Wenn wir den Umfang durch einundzwanzigtausendsechshundert teilen, erhalten wir für eine Winkelminute etwa eins Komma acht fünf fünf drei Kilometer. Das liegt nahe am Definitionswert der Seemeile, aber nicht genau darauf. Die internationale Seemeile ist exakt eintausendachthundertzweiundfünfzig Meter lang. Außerdem ist die Erde keine perfekte Kugel. Wir verwenden die Zuordnung von sechzig Seemeilen pro Grad in den folgenden Näherungen bewusst als praktische Rechenregel. Achtet darauf, bei einer exakten Umrechnung die definierte Seemeile zu verwenden und bei einer geometrischen Modellrechnung die Radiusannahme anzugeben.
 
 ## 05_06 — Abweitung als Projektion
 

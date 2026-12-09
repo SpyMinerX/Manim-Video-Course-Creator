@@ -6,7 +6,7 @@ import render
 class CourseTest(unittest.TestCase):
     def test_manifest(self):
         scenes=render.load_scenes(); self.assertEqual(len(scenes),48); self.assertEqual(sum(s.duration for s in scenes),2375); self.assertEqual(len(render.select('chapter1')),43)
-        methods={n.name[2:] for n in ast.walk(ast.parse(render.ENGINE.read_text())) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}
+        methods={n.name[2:] for n in ast.walk(ast.parse('\n'.join(f.read_text() for f in sorted(render.ENGINE.parent.glob('*.py'))))) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}
         self.assertEqual({s.visual for s in scenes},methods)
     def test_episode_runtime(self):
         for ep in range(1,7):

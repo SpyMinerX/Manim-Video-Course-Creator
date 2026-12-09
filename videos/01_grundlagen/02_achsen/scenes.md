@@ -22,24 +22,24 @@ Visual: rotations
 
 ### Animation
 
-Drei räumliche Drehungen einer projizierten Flugzeugsilhouette; je Achse Hin- und Rückbewegung.
+Drei räumliche Drehungen einer projizierten Flugzeugsilhouette; je Achse Name, Achsbezeichnung (Längs-, Quer-, Hochachse), Wirkung und Drehrate; Hin- und Rückbewegung.
 
 ### Voice-over
 
-Ein starrer Körper kann sich um jede seiner drei Achsen drehen. Rollen bezeichnet die Drehung um x, Nicken die Drehung um y und Gieren die Drehung um z. Die positiven Drehrichtungen folgen der Rechte-Hand-Regel. Ein positives Rollen senkt in dieser Konvention die rechte Tragfläche; positives Nicken hebt die Nase und positives Gieren dreht die Nase nach rechts. Wir betrachten jede Drehung isoliert, damit die Zuordnung klar bleibt. In einem realen Flug sind Bewegungen oft gekoppelt. Die Winkelgeschwindigkeiten heißen p, q und r.
+Ein starrer Körper kann sich um jede seiner drei Achsen drehen. Rollen, englisch roll, ist die Drehung um die Längsachse x. Nicken, pitch, ist die Drehung um die Querachse y, und Gieren, yaw, die Drehung um die Hochachse z. Die positiven Drehrichtungen folgen der Rechte-Hand-Regel. Ein positives Rollen senkt in dieser Konvention die rechte Tragfläche; positives Nicken hebt die Nase und positives Gieren dreht die Nase nach rechts. Wir betrachten jede Drehung isoliert, damit die Zuordnung klar bleibt. In einem realen Flug sind Bewegungen oft gekoppelt. Die Winkelgeschwindigkeiten heißen p, q und r.
 
 ## 02_03 — Geschwindigkeiten, Kräfte und Momente
 
-Duration: 48
+Duration: 57
 Visual: notation
 
 ### Animation
 
-Drei farbige Spalten pro Achse; Zeilen nacheinander: Geschwindigkeit, Drehrate, Kraft, Moment. Schlussfrage: Welches Moment wirkt um y?
+Tabelle wie in der Vorlesung: Spalten x, y, z; Zeilen nacheinander Geschwindigkeit, Drehrate, Kraft, Moment; Hinweis Drehrate ungleich Lagewinkel.
 
 ### Voice-over
 
-Zusätzlich zu den drei Drehfreiheitsgraden gibt es drei translatorische Freiheitsgrade. Entlang x, y und z heißen die Geschwindigkeitskomponenten u, v und w. Die entsprechenden Kraftkomponenten heißen X, Y und Z. Um dieselben Achsen wirken die Momente L, M und N. Die Drehraten p, q und r sind nicht mit den Lagewinkeln Phi, Theta und Psi gleichzusetzen. Insbesondere bei allgemeinen dreidimensionalen Bewegungen sind die Ableitungen der Eulerwinkel nicht einfach identisch mit den körperfesten Drehraten. Genau diese Notation brauchen wir später beim INS.
+Zusätzlich zu den drei Drehfreiheitsgraden gibt es drei translatorische Freiheitsgrade. Entlang x, y und z heißen die Geschwindigkeitskomponenten u, v und w. Die Drehraten um diese Achsen sind p, q und r. Die entsprechenden Kraftkomponenten heißen X, Y und Z. Um dieselben Achsen wirken die Momente L, M und N. Jede Spalte der Tabelle bezieht sich also auf dieselbe Flugzeugachse. Die Drehraten p, q und r sind nicht mit den Lagewinkeln Phi, Theta und Psi gleichzusetzen. Insbesondere bei allgemeinen dreidimensionalen Bewegungen sind die Ableitungen der Eulerwinkel nicht einfach identisch mit den körperfesten Drehraten. Genau diese Notation brauchen wir später beim INS.
 
 
 ## 02_04 — Körperfest oder erdfest?
@@ -49,7 +49,7 @@ Visual: moving_frame
 
 ### Animation
 
-Zwei Koordinatensysteme und Flugzeug; Kursänderung um 90 Grad; Geschwindigkeitsvektor bleibt körperfest nach vorne, Weltkomponenten ändern sich.
+Kleines erdfestes Nord-Ost-Kreuz oben links, Flugzeug mit Geschwindigkeitspfeil; Kursänderung um 90 Grad; Geschwindigkeitsvektor bleibt körperfest nach vorne, Weltkomponenten ändern sich.
 
 ### Voice-over
 

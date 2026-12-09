@@ -17,29 +17,29 @@ Beginnen wir mit der Draufsicht eines vereinfachten Flugzeugs. Der Rumpf heißt 
 
 ## 01_02 — Steuerflächen erzeugen Momente
 
-Duration: 44
+Duration: 58
 Visual: controls
 
 ### Animation
 
-Steuerflächen farbig markieren; Querruder links/rechts, Höhenruder und Seitenruder (Seitenruder in Seitenansicht); Flap/Spoiler/Tab als Zusatzflächen.
+Steuerflächen farbig markieren wie in der Vorlesungsskizze: Querruder außen an der Flügelhinterkante, Höhenruder am Höhenleitwerk, Seitenruder an einer Seitenflosse in Seitenansicht; danach Klappen, Spoiler und Tabs als Zusatzflächen.
 
 ### Voice-over
 
-An den Tragflächen und am Leitwerk befinden sich bewegliche Steuerflächen. Gegenläufige Ausschläge der Querruder erzeugen vor allem ein Rollmoment. Das Höhenruder verändert das Nickmoment. Das Seitenruder erzeugt ein Giermoment. Daneben gibt es Landeklappen, die Auftrieb und Widerstand verändern, und Spoiler, die Auftrieb verringern und Widerstand erhöhen können. Trimmklappen helfen, Steuerkräfte zu reduzieren. Die primären Steuerflächen wirken also vor allem auf die Drehbewegung; die tatsächliche Bewegung hängt zusätzlich von Flugzustand und Kopplung der Achsen ab.
+An den Tragflächen und am Leitwerk befinden sich bewegliche Steuerflächen. Unterschiedliche Ausschläge der Querruder links und rechts bewirken ein Rollmoment um die Längsachse. Das Höhenruder am Höhenleitwerk erzeugt ein Nickmoment: Die Nase bewegt sich nach oben oder unten. Das Seitenruder erzeugt ein Giermoment um die Hochachse; es wird unter anderem genutzt, um Schiebebewegungen auszugleichen. In der Draufsicht sieht man das Seitenruder nicht, deshalb zeigen wir die Seitenflosse zusätzlich von der Seite. Daneben gibt es Landeklappen, die Auftrieb und Widerstand verändern, Spoiler, die Auftrieb verringern und Widerstand erhöhen können, und Trimmklappen, mit denen eine Steuerkraft ausgeglichen wird. Merkt euch: Querruder, Rollen. Höhenruder, Nicken. Seitenruder, Gieren.
 
 ## 01_03 — Der Flug als Höhenprofil
 
-Duration: 45
+Duration: 50
 Visual: flight
 
 ### Animation
 
-Höhenprofil abschnittsweise zeichnen; Abzweigung für Go-around vor der Landung.
+Höhenprofil abschnittsweise zeichnen, Phasengrenzen gestrichelt, Phasennummern oben, Legende Deutsch/Englisch unten; Abzweigung für Go-around im Endanflug.
 
 ### Voice-over
 
-Betrachten wir einen Flug als Höhenverlauf über der Zeit. Phase null ist das Rollen am Boden. Es folgen Start und Anfangssteigflug, weiterer Steigflug und Reiseflug. Nach dem Sinkflug schließen sich Landeanflug, Endanflug und Landung an. Phase acht ist wieder das Rollen am Boden. Wenn der Anflug abgebrochen wird, führt Phase neun, das Durchstarten, zurück in einen Steigflug. Das Höhenprofil ist rein schematisch und nicht maßstabsgetreu. Überlegt euch jetzt: Welche Steuerflächen beeinflussen primär welche Drehbewegung?
+Betrachten wir einen Flug als Höhenverlauf über der Zeit. Die Vorlesung nummeriert die Flugphasen. Phase null ist das Rollen am Boden, englisch Taxi. Es folgen Phase eins, Start und Anfangssteigflug, Phase zwei, der Steigflug, und Phase drei, der Reiseflug, Cruise. Nach dem Sinkflug, Phase vier, schließen sich Landeanflug, Endanflug und Landung an, also die Phasen fünf, sechs und sieben. Phase acht ist wieder das Rollen am Boden. Wird der Landeanflug abgebrochen, führt Phase neun, das Durchstarten oder Go-around, zurück in einen Steigflug. Das Höhenprofil ist rein schematisch und nicht maßstabsgetreu.
 
 
 ## 01_04 — Warum Tragflächen und Leitwerk Kräfte erzeugen
@@ -57,20 +57,20 @@ Ein Flugzeug ist kein Punkt, sondern ein Körper mit räumlich verteilten Kräft
 
 ## 01_05 — Klappen, Spoiler und Trimmung
 
-Duration: 72
+Duration: 80
 Visual: secondary_controls
 
 ### Animation
 
-Vergleich dreier schematischer Flügelprofile; Klappe nach unten, Spoiler nach oben, Trimmklappe am Ruder; Kräfte qualitativ.
+Vergleich dreier schematischer Flügelprofile; Klappe nach unten, Spoiler nach oben, Trimmklappe am Ruder; darunter Ground Spoiler und Speed Brakes; Kräfte qualitativ.
 
 ### Voice-over
 
-Die primären Steuerflächen dienen überwiegend der Änderung der Fluglage. Daneben gibt es Flächen mit anderen Aufgaben. Schauen wir zuerst auf einen vereinfachten Flügelquerschnitt. Eine ausgefahrene Landeklappe ändert die Profilgeometrie und erhöht bei geeigneten Flugzuständen den erreichbaren Auftrieb. Gleichzeitig steigt typischerweise der Widerstand. Dadurch kann das Flugzeug bei Start und Landung langsamer fliegen. Ein Spoiler hingegen stört die Strömung über dem Flügel, verringert den Auftrieb und erhöht meist den Widerstand. Am Boden kann damit die Last auf dem Fahrwerk vergrößert werden. Eine Trimmklappe am Ruder beeinflusst das Scharniermoment, sodass für einen stationären Zustand weniger dauerhafte Steuerkraft erforderlich ist. Die Skizzen geben nur Wirkungsrichtungen an, keine quantitativen aerodynamischen Kennwerte. Welche Bauform tatsächlich verwendet wird, hängt vom Flugzeugtyp ab.
+Die primären Steuerflächen dienen überwiegend der Änderung der Fluglage. Daneben gibt es Flächen mit anderen Aufgaben. Schauen wir zuerst auf einen vereinfachten Flügelquerschnitt. Eine ausgefahrene Landeklappe ändert die Profilgeometrie und erhöht bei geeigneten Flugzuständen den erreichbaren Auftrieb. Gleichzeitig steigt typischerweise der Widerstand. Dadurch kann das Flugzeug bei Start und Landung langsamer fliegen. Ein Spoiler hingegen stört die Strömung über dem Flügel, verringert den Auftrieb und erhöht meist den Widerstand. Die Steuerflächenskizze der Vorlesung unterscheidet dabei Ground Spoiler und Speed Brakes. Ground Spoiler werden vor allem nach dem Aufsetzen verwendet, um den Auftrieb zu vernichten. Speed Brakes können auch im Flug als Luftbremsen wirken. Eine kleine Trimmklappe am Ruder gleicht die Steuerkraft für einen gewünschten Flugzustand aus, sodass der Pilot sie nicht dauerhaft aufbringen muss. Die Skizzen geben nur Wirkungsrichtungen an, keine quantitativen aerodynamischen Kennwerte. Welche Bauform tatsächlich verwendet wird, hängt vom Flugzeugtyp ab.
 
 ## 01_06 — Rechenbeispiel: Moment einer Auftriebsdifferenz
 
-Duration: 85
+Duration: 76
 Visual: roll_example
 
 ### Animation
@@ -81,7 +81,46 @@ Hebelarm und Kraftvektoren mit 6 m, 12 kN und 10 kN; Rechnung erst nach Denkpaus
 
 Jetzt wenden wir das Hebelarmprinzip auf ein einfaches Zahlenbeispiel an. Beide Auftriebskräfte greifen idealisiert jeweils sechs Meter vom Schwerpunkt entfernt an. Auf der linken Seite wirken zwölf Kilonewton nach oben, auf der rechten zehn Kilonewton. Was ist das resultierende Rollmoment? Haltet das Video kurz an und versucht zunächst, beide Einzelmomente zu bestimmen. Wir verwenden die positive x-Achse nach vorne, y nach rechts und z nach unten. Die Kraft wirkt also in negative z-Richtung. Links ist auch die y-Koordinate negativ. Das Moment um x hat dort ein positives Vorzeichen. Rechts ist es negativ. Wir erhalten zweiundsiebzig minus sechzig Kilonewtonmeter, also plus zwölf Kilonewtonmeter. Das Flugzeug beginnt im Modell nach rechts zu rollen, sofern keine anderen Momente entgegenwirken. Wichtig: Wir haben damit ein Moment berechnet, keinen Rollwinkel. Für die zeitliche Bewegung benötigen wir zusätzlich die Trägheit des Flugzeugs.
 
-## 01_07 — Nächste Folge: Das flugzeugfeste Koordinatensystem
+## 01_07 — Fachbegriffe: Deutsch und Englisch
+
+Duration: 48
+Visual: e01_terms
+
+### Animation
+
+Begriffstabelle der Vorlesung in drei Gruppen: Antrieb, Leitwerk, Flügel; deutsche Bezeichnung links, englische in Gruppenfarbe rechts; Leitwerk zusätzlich als Seitenansicht mit fin, rudder, stabilizer und elevator.
+
+### Voice-over
+
+In der technischen Kommunikation braucht ihr die deutschen und die englischen Begriffe. Beginnen wir beim Antrieb: Das Triebwerk heißt engine oder powerplant, die Triebwerksgondel engine nacelle, der Propeller bleibt propeller. Am Leitwerk, der empennage, unterscheiden wir feste und bewegliche Flächen. Die Seitenflosse heißt fin, das Seitenruder daran rudder. Die Höhenflosse ist der horizontal stabilizer, das Höhenruder der elevator. Am Flügel sitzen das Querruder, aileron, die Landeklappe, flap, und die Trimmklappe, tab. Eine Trimmklappe am Querruder heißt entsprechend aileron tab. Die Skizze des Leitwerks ist schematisch.
+
+## 01_08 — Hinter der Außenhaut
+
+Duration: 31
+Visual: e01_systems
+
+### Animation
+
+Draufsicht des Flugzeugs in der Mitte; sieben Baugruppen nacheinander links und rechts beschriftet und mit dünnen Linien ihrer Lage zugeordnet.
+
+### Voice-over
+
+Die aufgeschnittene Flugzeugdarstellung der Vorlesung zeigt, dass hinter der sichtbaren Außenhaut weitere Baugruppen liegen. Dazu gehören das Cockpit, die Rumpfstruktur und das Tragwerk, die Triebwerksanlage und das Fahrwerk. Außerdem gibt es Versorgungssysteme und die Leitwerksanlenkungen, die die Ruderausschläge übertragen. Die Darstellung dient der Zuordnung der technischen Gruppen im Gesamtluftfahrzeug; die Lage der Punkte ist nur schematisch.
+
+## 01_09 — Kontrollfrage: Bauteile und Steuerflächen
+
+Duration: 31
+Visual: e01_quiz
+
+### Animation
+
+Zwei Fragen nebeneinander; deutsche Begriffe zuerst, nach einer Pause die englischen Bezeichnungen und die Zuordnung Steuerfläche zu Drehung in Farbe.
+
+### Voice-over
+
+Zum Abschluss zwei Kontrollfragen aus der Vorlesung. Erstens: Wie heißen Rumpf, Tragflächen, Leitwerk, Fahrwerk und Triebwerksgondel auf Englisch? Zweitens: Welche Steuerfläche bewirkt welche Drehung? Haltet das Video an und antwortet zuerst selbst. Die Lösung: fuselage, wings, empennage, landing gear und engine nacelle. Das Querruder bewirkt das Rollen, das Höhenruder das Nicken und das Seitenruder das Gieren.
+
+## 01_10 — Nächste Folge: Das flugzeugfeste Koordinatensystem
 
 Duration: 12
 Visual: teaser
