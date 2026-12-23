@@ -10,36 +10,36 @@ class ScriptTest(unittest.TestCase):
     def test_sentences(self):
         self.assertEqual(course.split_sentences('Das gilt z. B. In der Luft. Stimmt das? Ja, am 3. Mai.'),['Das gilt z. B. In der Luft.','Stimmt das?','Ja, am 3. Mai.'])
     def test_no_text_lost(self):
-        for s in render.load_scenes():
-            segs=server.segments(s); self.assertEqual(' '.join(g['text'] for g in segs),' '.join(s.voice.split()),s.id); self.assertEqual(segs[-1]['pause'],0)
+        for ch in course.load((ROOT/'examples/pendulum.course').read_bytes())[0]['chapters']:
+            for s in (s for e in ch['episodes'] for s in e['scenes']):
+                segs=course.sentences(s['voice'],s['animation'],150); self.assertEqual(' '.join(g['text'] for g in segs),' '.join(s['voice'].split()),s['id']); self.assertEqual(segs[-1]['pause'],0)
 
 class ServerTest(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory(); root=Path(self.tmp.name); self.old=(render.ROOT,render.VIDEOS,render.OUT)
-        shutil.copytree(render.VIDEOS/'00_intro',root/'videos/00_intro',ignore=shutil.ignore_patterns('takes','*.wav')); render.ROOT,render.VIDEOS,render.OUT=root,root/'videos',root/'renders'
-        self.voice=root/'videos/00_intro/voiceover'; self.httpd=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler); threading.Thread(target=self.httpd.serve_forever,daemon=True).start()
+        self.tmp=tempfile.TemporaryDirectory(); self.old=render.ROOT; render.ROOT=Path(self.tmp.name); c,_=render.import_course(ROOT/'examples/pendulum.course')
+        self.voice=c.videos/'01_oscillations/01_the_simple_pendulum/voiceover'; self.httpd=server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler); threading.Thread(target=self.httpd.serve_forever,daemon=True).start()
     def tearDown(self):
-        self.httpd.shutdown(); self.httpd.server_close(); render.ROOT,render.VIDEOS,render.OUT=self.old; self.tmp.cleanup()
+        self.httpd.shutdown(); self.httpd.server_close(); render.ROOT=self.old; self.tmp.cleanup()
     def call(self,method,path,body=None,**headers):
         c=http.client.HTTPConnection('127.0.0.1',self.httpd.server_port,timeout=10); c.request(method,path,body,headers); r=c.getresponse(); data=r.read(); c.close(); return r.status,data
     def test_takes(self):
-        self.assertEqual(json.loads(self.call('POST','/api/tsf/take/00_01',WAV)[1])['file'],'take_001.wav')
-        self.assertEqual(self.call('DELETE','/api/tsf/take/00_01/take_001.wav')[0],200)
-        self.assertEqual(json.loads(self.call('POST','/api/tsf/take/00_01',WAV)[1])['file'],'take_002.wav')  # number not reused
-        self.assertEqual(len(list((self.voice/'takes/00_01/deleted').iterdir())),1)
-        gone=next((self.voice/'takes/00_01/deleted').iterdir()).name
-        self.assertEqual(self.call('POST',f'/api/tsf/restore/00_01/{gone}')[0],200); self.assertTrue((self.voice/'takes/00_01/take_001.wav').is_file())
-        self.assertGreaterEqual(self.call('POST',f'/api/tsf/restore/00_01/{gone}')[0],400)
-        self.assertEqual(self.call('GET','/api/tsf/take/00_01/take_002.wav',Range='bytes=0-3'),(206,b'RIFF'))
-        self.assertEqual(self.call('POST','/api/tsf/take/00_01',b'nonsense')[0],400)
+        self.assertEqual(json.loads(self.call('POST','/api/pendulum/take/01_01',WAV)[1])['file'],'take_001.wav')
+        self.assertEqual(self.call('DELETE','/api/pendulum/take/01_01/take_001.wav')[0],200)
+        self.assertEqual(json.loads(self.call('POST','/api/pendulum/take/01_01',WAV)[1])['file'],'take_002.wav')  # number not reused
+        self.assertEqual(len(list((self.voice/'takes/01_01/deleted').iterdir())),1)
+        gone=next((self.voice/'takes/01_01/deleted').iterdir()).name
+        self.assertEqual(self.call('POST',f'/api/pendulum/restore/01_01/{gone}')[0],200); self.assertTrue((self.voice/'takes/01_01/take_001.wav').is_file())
+        self.assertGreaterEqual(self.call('POST',f'/api/pendulum/restore/01_01/{gone}')[0],400)
+        self.assertEqual(self.call('GET','/api/pendulum/take/01_01/take_002.wav',Range='bytes=0-3'),(206,b'RIFF'))
+        self.assertEqual(self.call('POST','/api/pendulum/take/01_01',b'nonsense')[0],400)
     def test_export_keeps_foreign_recording(self):
-        foreign=self.voice/'00_01.mp3'; foreign.write_bytes(b'mine')
-        self.assertEqual(self.call('POST','/api/tsf/export/00_01',WAV)[0],409); self.assertEqual(foreign.read_bytes(),b'mine')
-        self.assertEqual(self.call('POST','/api/tsf/export/00_01?overwrite=1',WAV)[0],200)
-        self.assertFalse(foreign.exists()); self.assertEqual(next((self.voice/'takes/00_01').glob('replaced_*.mp3')).read_bytes(),b'mine')
-        self.assertEqual(self.call('POST','/api/tsf/export/00_01',WAV+b'x')[0],200)  # own export: no question
+        foreign=self.voice/'01_01.mp3'; foreign.write_bytes(b'mine')
+        self.assertEqual(self.call('POST','/api/pendulum/export/01_01',WAV)[0],409); self.assertEqual(foreign.read_bytes(),b'mine')
+        self.assertEqual(self.call('POST','/api/pendulum/export/01_01?overwrite=1',WAV)[0],200)
+        self.assertFalse(foreign.exists()); self.assertEqual(next((self.voice/'takes/01_01').glob('replaced_*.mp3')).read_bytes(),b'mine')
+        self.assertEqual(self.call('POST','/api/pendulum/export/01_01',WAV+b'x')[0],200)  # own export: no question
     def test_other_sites_blocked(self):
-        self.assertEqual(self.call('GET','/api/tsf/scenes',Origin='http://evil.example')[0],403); self.assertEqual(self.call('GET','/api/tsf/scenes',Host='evil.example')[0],403)
+        self.assertEqual(self.call('GET','/api/pendulum/scenes',Origin='http://evil.example')[0],403); self.assertEqual(self.call('GET','/api/pendulum/scenes',Host='evil.example')[0],403)
         self.assertEqual(self.call('GET','/../render.py')[0],404)
 
 def spoken(text,start=0.):

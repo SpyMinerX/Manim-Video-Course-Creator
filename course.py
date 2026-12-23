@@ -265,14 +265,14 @@ def unpack(c,base):
         if p.name not in c['python']: p.unlink()
     write(base/'course.json',json.dumps({**{k:c[k] for k in META},'chapters':{ch['id']:ch['title'] for ch in c['chapters']}},ensure_ascii=False,indent=2)+'\n')
 
-def pack(base,videos=None):
+def pack(base):
     """Folders -> normal form."""
     import render
-    base=Path(base); videos=Path(videos or base/'videos'); m=meta(base); c={k:m.get(k,'') for k in META}; c['links']=m.get('links',[]); c['wpm']=m.get('wpm',150); c['intro']=m.get('intro'); chapters={}; c['music']={}
+    base=Path(base); videos=base/'videos'; m=meta(base); c={k:m.get(k,'') for k in META}; c['links']=m.get('links',[]); c['wpm']=m.get('wpm',150); c['intro']=m.get('intro'); chapters={}; c['music']={}
     for md in sorted(videos.rglob('scenes.md')):
         folder=md.parent; top=folder.parent==videos; cid='00' if top else folder.parent.name[:2]; raw=md.read_text(encoding='utf-8'); head=raw.split('\n## ',1)[0].split('\n',1)
         ch=chapters.setdefault(cid,{'id':cid,'slug':'x' if top else folder.parent.name[3:],'title':m.get('chapters',{}).get(cid) or head[0].split('·',1)[-1].strip(),'episodes':[]}); e={'id':folder.name[:2],'slug':folder.name[3:],'title':head[0].split('·',1)[1].strip(),'note':head[1].strip() if len(head)>1 else '','scenes':[]}; ch['episodes'].append(e)
-        for s in render.parse_scenes(md):
+        for s in render.parse_scenes(md,None):
             spec=folder/'visuals'/f'{s.id}.json'; e['scenes'].append({'id':s.id,'title':s.title,'animation':s.animation,'voice':s.voice,'duration':s.duration,'visual':json.loads(spec.read_text(encoding='utf-8')) if s.visual=='builtin' else s.visual})
             wav=folder/'music'/f'{s.id}.wav'
             if wav.is_file(): c['music'][s.id]=wav.read_bytes()
@@ -313,7 +313,7 @@ def save_full(c,path):
     path=Path(path); tmp=path.with_name(path.name+'.tmp'); files=media_files(c,render.load_scenes(False,c))
     try:
         with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=1) as z:
-            z.writestr('course.json',dump(pack(c.base,c.videos)))
+            z.writestr('course.json',dump(pack(c.base)))
             for name,p in files: z.write(p,name,zipfile.ZIP_STORED if p.suffix in ('.mp4','.mp3','.m4a','.flac') else None)
         os.replace(tmp,path)
     finally: tmp.unlink(missing_ok=True)

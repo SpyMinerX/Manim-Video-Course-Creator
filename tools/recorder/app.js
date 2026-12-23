@@ -88,7 +88,7 @@ async function loadScenes(first) {
   if (first) {
     const eps = [...new Map(scenes.map(s => [s.episode, s])).values()];
     $('episode').replaceChildren(...eps.map(s => el('option', { value: s.episode, textContent: `${s.episode} · ${s.episodeTitle}` })));
-    const want = scenes.find(s => s.id === (store('scene.' + C.id) || C.main && store('scene'))) || scenes.find(s => s.id.endsWith('_01')) || scenes[0];
+    const want = scenes.find(s => s.id === store('scene.' + C.id)) || scenes.find(s => s.id.endsWith('_01')) || scenes[0];
     $('episode').value = want.episode; drawScenes(); await openScene(want.id);
   } else drawScenes();
 }
@@ -118,7 +118,7 @@ async function openScene(id) {
   sel = { line: 0, piece: 0 }; cursor = pick = null; steps = []; lastTake(null);
   $('title').textContent = s.title; $('animation').textContent = s.animation; $('target').textContent = clock(s.duration);
   $('meta').textContent = `Scene ${s.id} · target ${s.duration} s` + (lost ? ' · the script changed, some recorded lines no longer match it' : '');
-  const v = $('clip'); v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('noclip').textContent = `No video yet. Render it with: python render.py ${C.main ? '' : `--course ${C.id} `}render ${id} --backend local`; $('cliplabel').hidden = !s.clip; if (s.clip) v.src = url('clip', id); else v.removeAttribute('src');
+  const v = $('clip'); v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('noclip').textContent = `No video yet. Render it with: python render.py --course ${C.id} render ${id} --backend local`; $('cliplabel').hidden = !s.clip; if (s.clip) v.src = url('clip', id); else v.removeAttribute('src');
   drawScript(); setLine(0); progress(0); drawScenes(); await showTab(tab);
 }
 const pauseOf = i => P.cut[i].pause ?? S.segments[i].pause;
@@ -437,6 +437,7 @@ $('export').onclick = guard(async () => {
 
 // ---------- courses ----------
 const listens = () => features.listen === true && C.language === 'de'; // the speech model only knows German
+function empty() { document.body.classList.toggle('empty', !courses.length); $('empty').hidden = !!courses.length; }
 async function openCourse(id) {
   if (live || stop.busy) { $('course').value = C.id; return toast('Stop the recording first.', true); }
   stopPlay(); await save(); C = courses.find(c => c.id === id); store('course', id);
@@ -457,7 +458,7 @@ async function loadCourse(file) {
   try {
     try { c = await send(''); } catch (e) { if (e.status !== 409 || !confirm(e.message + ' Replace its scripts and animations with this file? Your recordings stay.')) { if (e.status === 409) return; throw e; } c = await send('?update=1'); }
   } catch (e) { if (e.body?.problems) return report('This file has problems', 'Nothing was changed. Give this list to the agent that wrote the file.', e.body.problems); throw e; }
-  courses = await api('/api/courses'); dirty = false; await openCourse(c.id); toast(`“${c.title}” loaded.`);
+  courses = await api('/api/courses'); dirty = false; empty(); await openCourse(c.id); toast(`“${c.title}” loaded.`);
   if (c.warnings.length) report('Loaded, with notes', 'You can record now. Give this list to the agent if you want it fixed.', c.warnings);
 }
 $('course').onchange = guard(() => openCourse($('course').value));
@@ -473,6 +474,8 @@ $('savefull').onclick = guard(async () => {
     toast(`${Math.ceil(r.size / 1e6)} MB with ${r.count} recordings and videos. The download has started.`);
   } catch (e) { throw e.status === 404 ? new Error('The recorder program is older than this page. Stop it with Ctrl+C and start it again.') : e; } finally { $('savefull').disabled = false; }
 });
+$('emptyload').onclick = () => $('file').click(); $('emptyguide').onclick = () => $('guide').click();
+$('example').onclick = guard(async () => loadCourse(await (await fetch('/example.course')).blob()));
 $('closereport').onclick = () => $('report').close();
 
 // ---------- controls ----------
@@ -491,7 +494,7 @@ $('clean').value = store('clean') || 'full'; $('clean').onchange = guard(async (
 $('tone').checked = store('tone') !== '0'; $('tone').onchange = () => store('tone', $('tone').checked ? '1' : '0');
 navigator.mediaDevices?.addEventListener('devicechange', guard(async () => { if (live) return; const keep = $('device').value, all = await listDevices(); if (all.some(d => d.deviceId === keep)) $('device').value = keep; else await initMic(); }));
 addEventListener('keydown', e => {
-  if ($('report').open) return;
+  if ($('report').open || !S) return;
   const running = live || record.busy; if (e.repeat && running) { if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault(); return; }
   if (!running && /^(SELECT|INPUT|BUTTON|SUMMARY)$/.test(e.target.tagName)) return;
   if (tab === 'edit') {
@@ -508,7 +511,8 @@ addEventListener('click', e => { if (e.detail > 0) e.target.closest('button, sum
 addEventListener('change', e => e.target.blur());
 addEventListener('resize', () => tab === 'edit' && drawWave());
 (function frame() {
-  drawMeters(); drawPlayhead(); drawScaleHead();
+  drawMeters(); if (!S) return requestAnimationFrame(frame);
+  drawPlayhead(); drawScaleHead();
   if (live?.armed) {
     progress(sceneNow()); drawPace(sceneNow() - live.lineAt); drawDelay(); const p = live.pauseAt;
     if (p) { const f = (now() - p.t) / Math.max(.1, pauseOf(p.line)), b = $('script').querySelectorAll('.pause .track b')[p.line]; if (b) b.style.width = Math.min(100, f * 100) + '%'; if (f >= 1) live.pauseAt = null; }
@@ -519,4 +523,4 @@ addEventListener('resize', () => tab === 'edit' && drawWave());
 guard(async () => {
   features = await api('/api/features');
   if (features.clean !== true) { $('clean').value = 'off'; $('clean').disabled = true; $('clean').parentElement.title = features.clean; }
-  courses = await api('/api/courses'); await openCourse((courses.find(c => c.id === store('course')) || courses[0]).id); await initMic(); })();
+  courses = await api('/api/courses'); empty(); if (courses.length) await openCourse((courses.find(c => c.id === store('course')) || courses[0]).id); await initMic(); })();

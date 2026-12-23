@@ -1,5 +1,5 @@
 """Entry point for Manim. LectureScene = core.py + built-in visuals (builtin.py) + the visuals of the course:
-every class with v_... methods in the course's own Python files (here engine/ch00.py to ch07.py)."""
+every class with v_... methods in the Python files of the course (courses/<id>/engine/). Started by render.py."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
@@ -19,5 +19,5 @@ def _visuals(folder):
         except Exception: print(f'WARNING: {p} failed to import:',file=sys.stderr); traceback.print_exc()
     return found
 
-class LectureScene(*_visuals(os.environ.get('TSF_VISUALS') or Path(__file__).resolve().parent), Builtin, Lecture, Scene):
+class LectureScene(*_visuals(os.environ['COURSE_VISUALS']), Builtin, Lecture, Scene):
     pass

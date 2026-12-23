@@ -1,14 +1,8 @@
 .venv/
+.tools/
 __pycache__/
 *.pyc
-.work/
-.tools/
-renders/
-media/
 .DS_Store
-videos/**/voiceover/*
-!videos/**/voiceover/.gitkeep
-# loaded courses: recordings and the automatic copies made before an update
-courses/*/videos/**/voiceover/*
-courses/*/backups/
+# loaded courses with recordings and renders
+courses/
 *-full.course

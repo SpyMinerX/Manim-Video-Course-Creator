@@ -9,8 +9,8 @@ EXAMPLE=re.search(r'```json\n(.*?)\n```',GUIDE,re.S)[1]
 class Folder(unittest.TestCase):
     """An empty project folder, so that nothing is written into the real one."""
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory(); self.root=Path(self.tmp.name); self.old=render.ROOT,render.VIDEOS,render.OUT; render.ROOT,render.VIDEOS,render.OUT=self.root,self.root/'videos',self.root/'renders'
-    def tearDown(self): render.ROOT,render.VIDEOS,render.OUT=self.old; self.tmp.cleanup()
+        self.tmp=tempfile.TemporaryDirectory(); self.root=Path(self.tmp.name); self.old=render.ROOT; render.ROOT=self.root
+    def tearDown(self): render.ROOT=self.old; self.tmp.cleanup()
 
 class FormatTest(Folder):
     def problems(self,change):
@@ -19,12 +19,9 @@ class FormatTest(Folder):
         return '\n'.join(e.exception.problems)
     def scene(self,d,i=0): return d['chapters'][0]['episodes'][0]['scenes'][i]
     def test_guide_example(self):
-        c,warnings=course.load(EXAMPLE); self.assertEqual(warnings,[]); course.load('```json\n'+EXAMPLE+'\n```')
+        self.assertEqual((ROOT/'examples/pendulum.course').read_text(encoding='utf-8').strip(),EXAMPLE); c,warnings=course.load(EXAMPLE); self.assertEqual(warnings,[]); course.load('```json\n'+EXAMPLE+'\n```')
         for name in course.VISUALS: self.assertRegex(GUIDE,rf'(?m)^\| `{name}` *\|')
         k,_=render.import_course(EXAMPLE); self.assertEqual(course.pack(k.base),c); self.assertEqual(len(render.select('01',k)),4); self.assertEqual(course.load(render.export_course(k))[0],c)
-    def test_main_course_round_trip(self):
-        c=course.pack(ROOT,self.old[1]); text=course.dump(c); self.assertEqual(course.load(text)[0],c)
-        course.unpack(c,self.root/'x'); self.assertEqual(course.pack(self.root/'x'),c)
     def test_all_problems_at_once(self):
         def change(d): self.scene(d,3)['id']='01_01'; self.scene(d,1)['visual']['math']='\frac{a}{b}'; self.scene(d,2).pop('voice'); d['speed']=1
         p=self.problems(change)
@@ -52,10 +49,6 @@ class FormatTest(Folder):
         e['id']='02'
         for s in e['scenes']: s['id']='02'+s['id'][2:]
         render.import_course(json.dumps(d),True); self.assertEqual({s.episode for s in render.load_scenes(True,k)},{'02'}); self.assertEqual(len(list(k.videos.rglob('take_001.wav'))),1)
-    def test_main_course_is_not_overwritten(self):
-        d=json.loads(EXAMPLE); d['id']='tsf'
-        with self.assertRaises(course.CourseError): render.import_course(json.dumps(d),True)
-        self.assertFalse((self.root/'courses').exists())
 
 class FullTest(Folder):
     FILES={'voiceover/01_01.wav':b'voice','voiceover/takes/01_01/take_002.wav':b'take','voiceover/takes/01_01/project.json':b'{"takes":[]}'}
@@ -87,9 +80,9 @@ class RecorderTest(Folder):
         c=http.client.HTTPConnection('127.0.0.1',self.httpd.server_port,timeout=20); c.request(method,path,body); r=c.getresponse(); data=r.read(); c.close(); return r.status,data
     def test_load_and_record(self):
         status,data=self.call('POST','/api/courses',EXAMPLE.encode()); self.assertEqual((status,json.loads(data)['id']),(200,'pendulum')); self.assertEqual(self.call('POST','/api/courses',EXAMPLE.encode())[0],409); self.assertEqual(self.call('POST','/api/courses?update=1',EXAMPLE.encode())[0],200)
-        self.assertEqual([c['id'] for c in json.loads(self.call('GET','/api/courses')[1])],['tsf','pendulum']); self.assertEqual(len(json.loads(self.call('GET','/api/pendulum/scenes')[1])),4)
+        self.assertEqual([c['id'] for c in json.loads(self.call('GET','/api/courses')[1])],['pendulum']); self.assertEqual(len(json.loads(self.call('GET','/api/pendulum/scenes')[1])),4)
         wav=b'RIFF\x24\0\0\0WAVEfmt '+b'\0'*28; self.assertEqual(self.call('POST','/api/pendulum/take/01_01',wav)[0],200); self.assertTrue(next(self.root.glob('courses/pendulum/videos/*/*/voiceover/takes/01_01/take_001.wav')))
-        self.assertEqual(self.call('POST','/api/tsf/take/01_01',wav)[0],404); self.assertEqual(self.call('GET','/api/nope/scenes')[0],404)
+        self.assertEqual(self.call('POST','/api/other/take/01_01',wav)[0],404); self.assertEqual(self.call('GET','/api/nope/scenes')[0],404)
         self.assertEqual(course.load(self.call('GET','/api/pendulum/file')[1])[0],course.load(EXAMPLE)[0]); self.assertEqual(self.call('GET','/guide.md')[1].decode(),GUIDE.replace('\r\n','\n'))
         made=json.loads(self.call('POST','/api/pendulum/full')[1]); full=self.call('GET','/api/pendulum/full/'+made['file'])[1]; self.assertEqual((made['count'],made['size']),(1,len(full)))
         shutil.rmtree(self.root/'courses/pendulum'); self.assertEqual(self.call('POST','/api/courses',full)[0],200); self.assertEqual(len(json.loads(self.call('GET','/api/pendulum/scene/01_01')[1])['files']),1)

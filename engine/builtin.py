@@ -4,7 +4,6 @@ import sys, textwrap
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from common import *
-from core import META
 from course import compile_expr
 COLOR={'blue':X,'yellow':Y,'green':GREEN,'pink':Z,'white':FG,'muted':MUTED}; CYCLE=[X,Y,GREEN,Z]
 

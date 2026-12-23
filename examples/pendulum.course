@@ -1,0 +1,72 @@
+{
+ "format": "course",
+ "version": 1,
+ "id": "pendulum",
+ "title": "Physics in Five Minutes",
+ "language": "en",
+ "author": "Example Author",
+ "footer": "PHY",
+ "wpm": 150,
+ "chapters": [
+  {
+   "id": "01",
+   "title": "Oscillations",
+   "episodes": [
+    {
+     "id": "01",
+     "title": "The simple pendulum",
+     "scenes": [
+      {
+       "id": "01_01",
+       "title": "What sets the pace?",
+       "visual": {"type": "flow", "boxes": ["Pull aside", "Let go", "Gravity pulls back", {"text": "Swing", "color": "green"}]},
+       "animation": "Four boxes appear one after the other: pull aside, let go, gravity, swing.",
+       "voice": ["Pull a small weight on a string to the side and let go. Gravity pulls it back, it overshoots, and the game starts again.", "But what decides how long one swing takes?"]
+      },
+      {
+       "id": "01_02",
+       "title": "The period",
+       "visual": {"type": "formula", "math": "T = 2\\pi\\sqrt{\\frac{l}{g}}", "terms": [{"math": "T", "text": "period in seconds"}, {"math": "l", "text": "length of the string"}, {"math": "g", "text": "gravitational acceleration"}]},
+       "animation": "The formula for the period, then its three symbols.",
+       "voice": "For small swings, the period is two pi times the square root of length over gravity. T is the time for one full swing. L is the length of the string. G is the gravitational acceleration. The mass does not appear at all."
+      },
+      {
+       "id": "01_03",
+       "title": "Try it yourself",
+       "visual": {"type": "quiz", "question": "The string becomes four times as long. What happens to the period?", "answer": [{"math": "\\sqrt{4} = 2"}, "One swing takes twice as long."], "answer_at": 0.6},
+       "animation": "The question, a bar for the thinking time, then the answer. Pause after the question.",
+       "voice": ["Now it is your turn. The string becomes four times as long. What happens to the period?", "The square root of four is two. So one swing takes twice as long."]
+      },
+      {
+       "id": "01_04",
+       "title": "The swing",
+       "visual": "pendulum_swing",
+       "animation": "A pendulum swings from side to side.",
+       "voice": "Watch it closely. In the middle it is fastest, and at both ends it stands still for a moment. That is the pattern of every oscillation."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "python": {
+  "oscillations.py": [
+   "from common import *",
+   "",
+   "class Oscillations:",
+   "    def v_pendulum_swing(self):",
+   "        top = point(0, 2.2)",
+   "        angle = ValueTracker(0.5)",
+   "        def bob():",
+   "            a = angle.get_value()",
+   "            return top + 4 * point(np.sin(a), -np.cos(a))",
+   "        string = always_redraw(lambda: line(top, bob(), MUTED))",
+   "        ball = always_redraw(lambda: Circle(radius=0.3, color=X, fill_opacity=0.3).move_to(bob()))",
+   "        self.a(FadeIn(string), FadeIn(ball), t=0.8)",
+   "        rest = self.total - self.elapsed - 0.5",
+   "        n = max(1, round(rest / 2.5))",
+   "        for i in range(n):",
+   "            self.a(angle.animate.set_value(-0.5 if i % 2 == 0 else 0.5), t=rest / n)"
+  ]
+ }
+}

@@ -52,7 +52,7 @@ def summary(s):
     heading=re.match(r'#\s+\d\d\s+·\s+(.+)',(s.folder/'scenes.md').read_text(encoding='utf-8'))
     return {'id':s.id,'course':s.course.id,'title':s.title,'duration':s.duration,'episode':s.episode,'episodeTitle':heading[1].strip(),'chapter':chapter,'takes':len(take_files(s)),'voice':s.audio is not None}
 
-def course_info(c): return {'id':c.id,'title':c.meta.get('title') or c.id,'language':c.meta.get('language','de'),'main':c.main}
+def course_info(c): return {'id':c.id,'title':c.meta.get('title') or c.id,'language':c.meta.get('language','de')}
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'; disable_nagle_algorithm=True
@@ -108,6 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         path,_,query=self.path.partition('?'); get=self.command=='GET'
         if get and path in STATIC: name,ctype=STATIC[path]; return self.reply((HERE/name).read_bytes(),ctype=ctype)
         if get and path=='/guide.md': return self.reply((render.HERE/'COURSE_FORMAT.md').read_bytes(),ctype='text/markdown')
+        if get and path=='/example.course': return self.reply((render.HERE/'examples/pendulum.course').read_bytes())
         if get and path=='/api/courses': return self.reply([course_info(c) for c in render.courses()])
         if path=='/api/courses' and self.command=='POST':  # a .course file; nothing in it is executed here
             if not (upload:=self.upload()): return
@@ -193,10 +194,10 @@ def open_server(port):
 
 def use_venv():
     """Started with a Python without Vosk: run again with the one in .venv, where setup_audio.py installs it."""
-    if audio.features()['listen'] is True or os.environ.get('TSF_RECORDER'): return
+    if audio.features()['listen'] is True or os.environ.get('RECORDER_VENV'): return
     for p in (render.ROOT/'.venv/Scripts/python.exe',render.ROOT/'.venv/bin/python'):
         if p.is_file() and p.resolve()!=Path(sys.executable).resolve():
-            try: sys.exit(subprocess.run([str(p),*sys.argv],env=os.environ|{'TSF_RECORDER':'1'}).returncode)
+            try: sys.exit(subprocess.run([str(p),*sys.argv],env=os.environ|{'RECORDER_VENV':'1'}).returncode)
             except KeyboardInterrupt: sys.exit(0)
 
 def main():

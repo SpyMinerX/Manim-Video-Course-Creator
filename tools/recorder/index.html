@@ -24,6 +24,11 @@
   <ul id="scenes"></ul>
 </nav>
 <main>
+  <section id="empty" hidden>
+    <h1>Load a course to start</h1>
+    <p>A course is one <code>.course</code> file with scripts and animations. An AI agent can write it from your script: copy the guide, paste it into the agent and add the script.</p>
+    <div><button id="emptyload" class="primary">Load course …</button><button id="emptyguide">Copy agent guide</button><button id="example">Try the example</button></div>
+  </section>
   <div id="head"><div><h1 id="title"></h1><p id="meta"></p></div>
     <div id="legend"><span style="--c:var(--green)">as planned</span><span style="--c:var(--x)">faster</span><span style="--c:var(--z)">slower</span></div>
     <div class="tabs" role="tablist"><button id="tab-record" role="tab">Record</button><button id="tab-edit" role="tab">Cut takes</button></div></div>

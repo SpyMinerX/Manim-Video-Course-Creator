@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TSF course CLI. Python standard library; Manim and FFmpeg are external tools."""
+"""Course CLI: load, check, render and assemble. Python standard library; Manim and FFmpeg are external tools."""
 from __future__ import annotations
 import argparse, csv, functools, json, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -7,32 +7,31 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import course as coursefile
 HERE=ROOT=Path(__file__).resolve().parent
-VIDEOS=ROOT/'videos'; OUT=ROOT/'renders'; WORK=ROOT/'.work'; ENGINE=ROOT/'engine/scenes.py'
+ENGINE=ROOT/'engine/scenes.py'
 QUALITY={'preview':'-ql','medium':'-qm','final':'-qh'}
 
 @dataclass(frozen=True)
 class Course:
-    """Where a course lives. The main course is this folder itself, loaded ones are in courses/<id>/ with the same layout."""
-    id: str; base: Path; videos: Path; out: Path; work: Path; meta: dict = field(hash=False,compare=False)
-    @property
-    def main(self): return self.base==ROOT
-    @property
-    def visuals(self): return self.base/'engine'
-    @property
-    def intro(self): return self.meta.get('intro')
+    """A loaded course: courses/<id>/ with course.json, videos/, engine/ (own animations), renders/ and .work/."""
+    id: str; base: Path; meta: dict = field(hash=False,compare=False)
+    videos=property(lambda self:self.base/'videos'); visuals=property(lambda self:self.base/'engine'); out=property(lambda self:self.base/'renders'); work=property(lambda self:self.base/'.work')
+    intro=property(lambda self:self.meta.get('intro'))
 
-def main_course(): m=coursefile.meta(ROOT); return Course(m.get('id','tsf'),ROOT,VIDEOS,OUT,WORK,m)
 def get_course(cid=None):
-    main=main_course()
-    if cid in (None,'',main.id): return main
+    """Without an id: the only loaded course."""
+    if not cid:
+        ids=[c.id for c in courses()]
+        if not ids: raise ValueError('No course loaded yet. Load one with: python render.py import FILE.course')
+        if len(ids)>1: raise ValueError(f'Several courses are loaded. Choose one with --course: {", ".join(ids)}')
+        cid=ids[0]
     base=ROOT/'courses'/cid
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]*',cid) or not (base/'course.json').is_file(): raise ValueError(f'Unknown course {cid}. Load it with: python render.py import FILE.course')
-    return Course(cid,base,base/'videos',base/'renders',base/'.work',coursefile.meta(base))
-def courses(): return [main_course()]+[get_course(p.parent.name) for p in sorted((ROOT/'courses').glob('*/course.json'))]
+    return Course(cid,base,coursefile.meta(base))
+def courses(): return [get_course(p.parent.name) for p in sorted((ROOT/'courses').glob('*/course.json'))]
 
 @dataclass(frozen=True)
 class SceneSpec:
-    id: str; title: str; duration: int; visual: str; voice: str; animation: str; episode: str; folder: Path; course: Course = None
+    id: str; title: str; duration: int; visual: str; voice: str; animation: str; episode: str; folder: Path; course: Course
     @property
     def spec(self): return self.folder/'visuals'/f'{self.id}.json'  # data of a built-in visual
     @property
@@ -42,8 +41,8 @@ class SceneSpec:
             if p.is_file(): return p
         return None
 
-def load_scenes(strict=True,course=None):
-    course=course or main_course(); all_scenes=[]
+def load_scenes(strict,course):
+    all_scenes=[]
     for md in sorted(course.videos.rglob('scenes.md')):
         try: all_scenes+=parse_scenes(md,course)
         except ValueError as e:
@@ -52,7 +51,7 @@ def load_scenes(strict=True,course=None):
     if len({s.id for s in all_scenes})!=len(all_scenes): raise ValueError('Duplicate scene ID')
     return all_scenes
 
-def parse_scenes(md,course=None):
+def parse_scenes(md,course):
         all_scenes=[]
         raw=md.read_text(encoding='utf-8'); ep=re.match(r'#\s+(\d\d)\s+·\s+(.+)',raw)
         if not ep: raise ValueError(f'Invalid episode heading: {md}')
@@ -67,8 +66,7 @@ def parse_scenes(md,course=None):
             all_scenes.append(SceneSpec(sid,title,int(m[1]),m[2],v.strip(),a.strip(),ep[1],md.parent,course))
         return all_scenes
 
-def select(target,course=None):
-    course=course or main_course()
+def select(target,course):
     def chapter(s): return 0 if s.folder.parent==course.videos else int(s.folder.parent.name[:2])
     r=[s for s in load_scenes(False,course) if target=='all' or target==s.episode or target==s.id or target==f'chapter{chapter(s)}']
     if not r: raise ValueError(f'Unknown target {target}; use python render.py list')
@@ -105,15 +103,15 @@ def loudness(p):
     err=subprocess.run(['ffmpeg','-hide_banner','-nostats','-i',str(p),'-af','ebur128','-f','null','-'],capture_output=True,text=True,errors='replace',check=True).stderr
     values=re.findall(r'^\s+I:\s+(-?[\d.]+) LUFS',err,re.M); return float(values[-1]) if values and float(values[-1])>-69 else None
 
-def clip_path(s,q): return (s.course.out if s.course else OUT)/q/s.episode/f'{s.id}.mp4'
+def clip_path(s,q): return s.course.out/q/s.episode/f'{s.id}.mp4'
 
 def render(s,q,backend,force=False,renderer='cairo',quiet=False):
     gl=renderer=='opengl'; out=q+'_opengl' if gl else q  # never mix the two looks in one folder
     target=clip_path(s,out); target.parent.mkdir(parents=True,exist_ok=True)
     if target.exists() and not force: print(f'Skip {s.id} (use --force to rebuild)',flush=True); return
-    settings={'TSF_VISUAL':s.visual,'TSF_TITLE':s.title,'TSF_ID':s.id,'TSF_DURATION':str(s.duration)}
-    c=s.course or main_course(); inside=lambda p:'/manim/'+p.relative_to(ROOT).as_posix(); at=str if backend=='local' else inside
-    settings|={'TSF_META':at(c.base/'course.json'),'TSF_VISUALS':at(c.visuals),'TSF_SPEC':at(s.spec)}
+    settings={'COURSE_VISUAL':s.visual,'COURSE_TITLE':s.title,'COURSE_ID':s.id,'COURSE_DURATION':str(s.duration)}
+    c=s.course; inside=lambda p:'/manim/'+p.relative_to(ROOT).as_posix(); at=str if backend=='local' else inside
+    settings|={'COURSE_META':at(c.base/'course.json'),'COURSE_VISUALS':at(c.visuals),'COURSE_SPEC':at(s.spec)}
     work=c.work/out/s.id; work.mkdir(parents=True,exist_ok=True)
     if backend=='local':
         env=local_env()|settings; manim=shutil.which('manim',path=env['PATH'])
@@ -157,7 +155,7 @@ def assemble(scenes,q,require_voice=False,intro=True,encoder='x264',voice_lufs=N
     for s in scenes:
         if not clip_path(s,q).exists(): raise RuntimeError(f'Missing clip {s.id}. Run render first.')
         if require_voice and s.audio is None: raise RuntimeError(f'Missing narration for {s.id}: {s.folder}/voiceover/{s.id}.wav')
-    course=scenes[0].course or main_course(); out=scenes[0].course.out if scenes[0].course else OUT
+    course=scenes[0].course; out=course.out
     for episode in sorted({s.episode for s in scenes}):
         group=[s for s in scenes if s.episode==episode]; dest=out/q/episode; output=dest/(f'{episode}_complete.mp4' if len(group)==sum(x.episode==episode for x in load_scenes(False,course)) else f'{group[0].id}_voiced.mp4')
         if intro and course.intro and episode!=course.intro[:2] and group[0].id.endswith('_01'):  # every complete lesson starts with the course intro ("intro" in course.json)
@@ -198,35 +196,33 @@ def import_course(raw,update=False):
     if isinstance(raw,Path):
         if not coursefile.is_full(raw): return import_course(raw.read_bytes(),update)
         c,warnings=import_course(coursefile.read_full(raw),update); return c,warnings+coursefile.restore_media(c,raw)[1]
-    data,warnings=coursefile.load(raw); main=main_course()
-    if data['id']==main.id:  # the main course is this folder: never overwrite it from a file
-        if coursefile.pack(ROOT,VIDEOS)!=data: raise coursefile.CourseError([f'"{main.id}" is the main course in this project folder, and the file differs from it. The folder was not changed. Give the file another "id" to load it as a separate course.'])
-        return main,warnings
+    data,warnings=coursefile.load(raw)
     base=ROOT/'courses'/data['id']
     if (base/'course.json').is_file() and not update: raise FileExistsError(f'The course "{data["id"]}" is already loaded.')
     coursefile.unpack(data,base); return get_course(data['id']),warnings
 
-def export_course(course): return coursefile.dump(coursefile.pack(course.base,course.videos))
+def export_course(course): return coursefile.dump(coursefile.pack(course.base))
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--course',help='id of a loaded course; without it the main course of this folder'); sub=p.add_subparsers(dest='cmd',required=True)
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--course',help='id of a loaded course; not needed if only one is loaded'); sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('courses',help='List loaded courses'); sub.add_parser('list',help='List episode and scene IDs'); sub.add_parser('check',help='Validate scripts and visuals')
     a=sub.add_parser('import',help='Load a .course file'); a.add_argument('file',type=Path); a.add_argument('--update',action='store_true',help='replace scripts and visuals of a loaded course, recordings stay')
     a=sub.add_parser('export',help='Write the course to a .course file'); a.add_argument('file',type=Path,nargs='?'); a.add_argument('--full',action='store_true',help='include voice-overs, takes and rendered videos (a ZIP inside, can be large)')
     for name in ['render','assemble']:
-        a=sub.add_parser(name); a.add_argument('target',help='all, chapter1…chapter7, episode 00–40 or scene 00_01'); a.add_argument('--quality',choices=QUALITY,default='preview')
+        a=sub.add_parser(name); a.add_argument('target',help='all, a chapter (chapter1), an episode (01) or a scene (01_02)'); a.add_argument('--quality',choices=QUALITY,default='preview')
         if name=='render': a.add_argument('--backend',choices=['docker','local'],default='docker'); a.add_argument('--force',action='store_true'); a.add_argument('--renderer',choices=['cairo','opengl'],default='cairo',help='opengl = GPU drawing, experimental: check labels, writes to renders/<quality>_opengl'); a.add_argument('--jobs',type=int,default=1,help='scenes rendered in parallel (CPU cores)')
-        else: a.add_argument('--require-voice',action='store_true'); a.add_argument('--voice-lufs',type=float,help='bring the narration of every scene to this loudness, e.g. -16'); a.add_argument('--encoder',choices=['auto','nvenc','x264'],default='x264',help='nvenc = NVIDIA GPU, auto = GPU if it works, else CPU'); a.add_argument('--no-intro',action='store_true',help='do not prepend the course intro 00_00 to lessons')
+        else: a.add_argument('--require-voice',action='store_true'); a.add_argument('--voice-lufs',type=float,help='bring the narration of every scene to this loudness, e.g. -16'); a.add_argument('--encoder',choices=['auto','nvenc','x264'],default='x264',help='nvenc = NVIDIA GPU, auto = GPU if it works, else CPU'); a.add_argument('--no-intro',action='store_true',help='do not prepend the course intro')
     args=p.parse_args()
     if args.cmd=='import':
         try: c,warnings=import_course(args.file,args.update)
         except FileExistsError as e: raise ValueError(f'{e} Use --update to replace its scripts and visuals; recordings stay.') from None
         for w in warnings: print('WARNING:',w)
         print(f'Loaded "{c.meta["title"]}". Use it with: python render.py --course {c.id} list'); return
-    course=get_course(args.course)
     if args.cmd=='courses':
         for c in courses(): print(f'{c.id:20} {c.meta.get("title","")}  ({len(load_scenes(False,c))} scenes)')
-    elif args.cmd=='export' and args.full:
+        return
+    course=get_course(args.course)
+    if args.cmd=='export' and args.full:
         target=args.file or course.base/f'{course.id}-full.course'; n=coursefile.save_full(course,target); print(f'Wrote {target}: {target.stat().st_size/1e6:.0f} MB with {n} recordings and videos.')
     elif args.cmd=='export':
         target=args.file or course.base/f'{course.id}.course'; target.write_text(export_course(course),encoding='utf-8',newline='\n'); print(f'Wrote {target}. It contains scripts, visuals and music, but no recordings.')

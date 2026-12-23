@@ -1,12 +1,13 @@
-"""Shared constants and drawing helpers for all chapter modules (see DESIGN.md)."""
-import os, math
+"""Colours, drawing helpers and course data for all visuals (see DESIGN.md). Loaded courses rely on these names: do not remove any."""
+import json, math, os
+from pathlib import Path
 import numpy as np
 from manim import *
 
 BG='#101820'; FG='#E9F0F5'; MUTED='#9CAFBF'; X='#58B8E8'; Y='#FFCF66'; Z='#E98491'; GREEN='#67D9AB'; GRID='#344958'
 config.background_color=BG
-# Links shown on the teaser end screen (v_teaser): (label, URL as displayed). One placeholder circle per entry, max. 2.
-SITE_LINKS=[('Vorlesung online','spyminer.dev/lectures/tsf')]
+META=json.loads(Path(os.environ['COURSE_META']).read_text(encoding='utf-8')) if 'COURSE_META' in os.environ else {}  # course.json: title, author, footer, links …
+SITE_LINKS=[tuple(l) for l in META.get('links',[])]  # end screen: (label, address as displayed), max. 2
 
 def spyminer_logo(width=1.0, color=BLACK):
     """SpyMiner logo: closed bow-tie path TL -> BR -> TR -> BL with a thick stroke and round outer corners.

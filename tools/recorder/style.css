@@ -52,3 +52,6 @@ kbd{border:1px solid var(--grid);border-radius:4px;padding:0 6px;color:var(--fg)
 #time{font-variant-numeric:tabular-nums;font-size:18px;white-space:nowrap}#time.over,#pace.long,.took.long{color:var(--z)}#pace{white-space:nowrap;min-width:110px;color:var(--green)}#pace.short,.took.short{color:var(--x)}.took{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 #wave{height:120px}#editbar .sep{width:1px;align-self:stretch;background:var(--grid)}#editbar button,.chips button,#takes button{min-height:28px}
 @media(max-width:1000px){body{grid-template-columns:190px 1fr}header{flex-wrap:wrap}#legend{display:none}#side{grid-template-columns:1fr}#hint{display:none}.row{grid-template-columns:20px 1fr 80px}.row .chips{grid-column:2/4}}
+
+#empty{margin:auto;max-width:560px;padding:20px;display:grid;gap:16px}#empty h1{font-size:26px}#empty p{color:var(--muted)}#empty div{display:flex;flex-wrap:wrap;gap:10px}
+.empty #head,.empty #work,.empty nav>*{display:none!important}
