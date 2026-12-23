@@ -1,1 +1,5 @@
 manim==0.19.0
+# 2.x breaks the OpenGL renderer of Manim 0.19
+mapbox_earcut==1.0.3
+# bundles FFmpeg 7.1, the last one here whose NVENC works with NVIDIA driver 582 (FFmpeg 9 needs 610+)
+imageio-ffmpeg==0.6.0

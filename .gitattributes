@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.wav binary
+# generated: python render.py export tsf.course
+tsf.course -diff linguist-generated

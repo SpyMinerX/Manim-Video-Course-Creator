@@ -2,8 +2,13 @@
 __pycache__/
 *.pyc
 .work/
+.tools/
 renders/
 media/
 .DS_Store
 videos/**/voiceover/*
 !videos/**/voiceover/.gitkeep
+# loaded courses: recordings and the automatic copies made before an update
+courses/*/videos/**/voiceover/*
+courses/*/backups/
+*-full.course

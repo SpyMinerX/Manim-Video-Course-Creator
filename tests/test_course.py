@@ -6,7 +6,7 @@ import render
 class CourseTest(unittest.TestCase):
     def test_manifest(self):
         scenes=render.load_scenes(); self.assertEqual(len(scenes),379); self.assertEqual(sum(s.duration for s in scenes),21674); self.assertEqual(len(render.select('chapter1')),56)
-        methods={n.name[2:] for n in ast.walk(ast.parse('\n'.join(f.read_text() for f in sorted(render.ENGINE.parent.glob('*.py'))))) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}
+        methods=render.visual_methods(render.main_course())
         self.assertEqual({s.visual for s in scenes},methods)
     def test_episode_runtime(self):
         # 6-8 min is a guideline; lessons may run longer when the material needs it (see DESIGN.md)
