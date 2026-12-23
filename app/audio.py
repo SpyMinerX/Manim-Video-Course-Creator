@@ -1,13 +1,14 @@
-"""Offline helpers of the recorder: speech recognition (Vosk) that notices when a line has been read, and noise and
-key click removal (DeepFilterNet). Both are optional; install them with tools/recorder/setup_audio.py."""
+"""Offline helpers of the app: speech recognition (Vosk) that notices when a line has been read, and noise and
+key click removal (DeepFilterNet). Both are optional; install them with app/setup_audio.py."""
 from __future__ import annotations
 import array, json, os, re, shutil, subprocess, sys, tempfile, threading, wave
 from pathlib import Path
-TOOLS=Path(__file__).resolve().parents[2]/'.tools'
+import paths
+TOOLS=paths.TOOLS
 MODEL=TOOLS/'vosk/vosk-model-small-de-0.15'
 FILTER=TOOLS/'deepfilter'/('deep-filter.exe' if os.name=='nt' else 'deep-filter')
 LANGUAGE='de'  # of the speech model
-SETUP='Run: python tools/recorder/setup_audio.py'
+SETUP='Run: python app/setup_audio.py'
 
 # ---------- has the line been read? ----------
 QUIET=.35        # s after the last word when the end of the line was recognised
@@ -129,7 +130,7 @@ def clean(take,strength,language='de'):
             src=Path(td)/take.name; res=Path(td)/'out'
             write_wav(src,bytes(pcm)+bytes(2*4800))  # the filter drops the last 30 ms
             words=[]; hear=threading.Thread(target=lambda:words.append(recognise(array.array('h',bytes(pcm))) if language==LANGUAGE else None)); hear.start()  # without words mute_clicks could silence speech
-            r=subprocess.run([str(FILTER),'-D','-a',STRENGTH[strength],'-o',str(res),str(src)],capture_output=True,text=True,errors='replace')
+            r=subprocess.run([str(FILTER),'-D','-a',STRENGTH[strength],'-o',str(res),str(src)],capture_output=True,text=True,errors='replace',**paths.QUIET)
             if r.returncode or not (res/take.name).is_file(): raise RuntimeError('Noise removal failed: '+(r.stderr or r.stdout).strip()[-300:])
             with wave.open(str(res/take.name)) as w: data=w.readframes(n)
         hear.join(); x=array.array('h',data.ljust(2*n,b'\0'))

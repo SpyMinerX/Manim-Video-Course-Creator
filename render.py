@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Course CLI: load, check, render and assemble. Python standard library; Manim and FFmpeg are external tools."""
 from __future__ import annotations
-import argparse, csv, functools, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, csv, functools, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-import course as coursefile
-HERE=ROOT=Path(__file__).resolve().parent
-ENGINE=ROOT/'engine/scenes.py'
+import course as coursefile, paths
+ROOT=paths.ROOT; ENGINE=paths.HERE/'engine/scenes.py'
 QUALITY={'preview':'-ql','medium':'-qm','final':'-qh'}
 
 @dataclass(frozen=True)
@@ -36,9 +35,9 @@ class SceneSpec:
     def spec(self): return self.folder/'visuals'/f'{self.id}.json'  # data of a built-in visual
     @property
     def audio(self):
+        base=f'{self.folder}/voiceover/{self.id}'
         for suffix in ('.wav','.flac','.m4a','.mp3'):
-            p=self.folder/'voiceover'/f'{self.id}{suffix}'
-            if p.is_file(): return p
+            if os.path.isfile(base+suffix): return Path(base+suffix)
         return None
 
 def load_scenes(strict,course):
@@ -72,93 +71,175 @@ def select(target,course):
     if not r: raise ValueError(f'Unknown target {target}; use python render.py list')
     return r
 
-def run(cmd, **kwargs):
-    subprocess.run([str(x) for x in cmd],check=True,**kwargs)
+class Cancelled(Exception): pass
+class Control:
+    """Lets another thread stop everything that was started through run() with this control."""
+    def __init__(self): self.procs=set(); self.lock=threading.Lock(); self.stopped=False
+    def stop(self):
+        with self.lock: self.stopped=True; procs=list(self.procs)
+        for p in procs: kill_tree(p)
+CONTROL=threading.local()  # .now: Control of the job this thread works for; jobs run at low priority
 
-def require(exe):
-    if not shutil.which(exe): raise RuntimeError(f'{exe} not found on PATH. See README.md.')
+def kill_tree(p):
+    if p.poll() is not None: return
+    if paths.WINDOWS: subprocess.run(['taskkill','/T','/F','/PID',str(p.pid)],capture_output=True,**paths.QUIET)
+    else:
+        try: os.killpg(p.pid,signal.SIGKILL)
+        except ProcessLookupError: pass
+
+def run(cmd,log=None,env=None):
+    """Run a program to its end. log: file for its output. Can be stopped through CONTROL.now."""
+    c=getattr(CONTROL,'now',None); cmd=[str(x) for x in cmd]; kw={}
+    if paths.WINDOWS: kw['creationflags']=(subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS) if c else 0
+    elif c: kw['start_new_session']=True; cmd=['nice','-n','10',*cmd]
+    if log is None and c: kw|={'stdout':subprocess.PIPE,'stderr':subprocess.STDOUT}
+    elif log: kw|={'stdout':log,'stderr':subprocess.STDOUT}
+    if c is None: p=subprocess.Popen(cmd,env=env,**kw)
+    else:
+        with c.lock:
+            if c.stopped: raise Cancelled
+            p=subprocess.Popen(cmd,env=env,stdin=subprocess.DEVNULL,**kw); c.procs.add(p)
+    try: out=p.communicate()[0]
+    except BaseException: kill_tree(p); raise
+    finally:
+        if c: c.procs.discard(p)
+    if c and c.stopped: raise Cancelled
+    if p.returncode: raise subprocess.CalledProcessError(p.returncode,cmd,(out or b'').decode('utf-8','replace')[-3000:])
+
+def ffmpeg():
+    exe=paths.program('ffmpeg')
+    if not exe: raise RuntimeError('FFmpeg not found. See README.md.')
+    return exe
 
 def duration(p):
-    require('ffprobe'); out=subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','json',str(p)],text=True)
-    return float(json.loads(out)['format']['duration'])
-
-def local_env():
-    """PATH for the local backend: project venv and the portable TinyTeX in .tools (if present) come first."""
-    dirs=[ROOT/'.venv/Scripts',ROOT/'.venv/bin',ROOT/'.tools/TinyTeX/bin/windows']
-    return os.environ|{'PYTHONUTF8':'1','PATH':os.pathsep.join([str(d) for d in dirs if d.is_dir()]+[os.environ.get('PATH','')])}
+    probe=paths.program('ffprobe')
+    if probe: return float(json.loads(subprocess.check_output([probe,'-v','error','-show_entries','format=duration','-of','json',str(p)],text=True,**paths.QUIET))['format']['duration'])
+    import av
+    with av.open(str(p)) as f: return f.duration/av.time_base
 
 @functools.lru_cache
 def nvenc_ffmpeg():
     """First FFmpeg that can really open h264_nvenc with the installed driver, else None. FFmpeg 9 needs driver 610+,
     so the FFmpeg 7.1 from the pinned imageio-ffmpeg package in .venv is tried as well."""
-    bundled=sorted(ROOT.glob('.venv/[Ll]ib/**/imageio_ffmpeg/binaries/ffmpeg-*'))
-    for exe in ['ffmpeg',*bundled]:
-        try: ok=subprocess.run([str(exe),'-v','error','-f','lavfi','-i','color=s=640x360:r=30:d=0.2','-pix_fmt','yuv420p','-c:v','h264_nvenc','-f','null','-'],capture_output=True,timeout=30).returncode==0
+    for exe in dict.fromkeys([ffmpeg(),*map(str,sorted(paths.HERE.glob('.venv/[Ll]ib/**/imageio_ffmpeg/binaries/ffmpeg-*')))]):
+        try: ok=subprocess.run([exe,'-v','error','-f','lavfi','-i','color=s=640x360:r=30:d=0.2','-pix_fmt','yuv420p','-c:v','h264_nvenc','-f','null','-'],capture_output=True,timeout=30,**paths.QUIET).returncode==0
         except (OSError,subprocess.TimeoutExpired): ok=False
-        if ok: return str(exe)
+        if ok: return exe
     return None
 
 def loudness(p):
     """Integrated loudness in LUFS (EBU R128), None for silence."""
-    err=subprocess.run(['ffmpeg','-hide_banner','-nostats','-i',str(p),'-af','ebur128','-f','null','-'],capture_output=True,text=True,errors='replace',check=True).stderr
+    err=subprocess.run([ffmpeg(),'-hide_banner','-nostats','-i',str(p),'-af','ebur128','-f','null','-'],capture_output=True,text=True,errors='replace',check=True,**paths.QUIET).stderr
     values=re.findall(r'^\s+I:\s+(-?[\d.]+) LUFS',err,re.M); return float(values[-1]) if values and float(values[-1])>-69 else None
 
+# ---------- is a clip up to date? ----------
 def clip_path(s,q): return s.course.out/q/s.episode/f'{s.id}.mp4'
 
-def render(s,q,backend,force=False,renderer='cairo',quiet=False):
-    gl=renderer=='opengl'; out=q+'_opengl' if gl else q  # never mix the two looks in one folder
-    target=clip_path(s,out); target.parent.mkdir(parents=True,exist_ok=True)
-    if target.exists() and not force: print(f'Skip {s.id} (use --force to rebuild)',flush=True); return
-    settings={'COURSE_VISUAL':s.visual,'COURSE_TITLE':s.title,'COURSE_ID':s.id,'COURSE_DURATION':str(s.duration)}
-    c=s.course; inside=lambda p:'/manim/'+p.relative_to(ROOT).as_posix(); at=str if backend=='local' else inside
-    settings|={'COURSE_META':at(c.base/'course.json'),'COURSE_VISUALS':at(c.visuals),'COURSE_SPEC':at(s.spec)}
-    work=c.work/out/s.id; work.mkdir(parents=True,exist_ok=True)
-    if backend=='local':
-        env=local_env()|settings; manim=shutil.which('manim',path=env['PATH'])
-        if not manim: raise RuntimeError('manim not found on PATH or in .venv. See README.md.')
-        cmd=[manim,'render',QUALITY[q],*(['--renderer=opengl','--write_to_movie'] if gl else []),'--disable_caching','--media_dir',str(work),'-o',s.id,str(ENGINE),'LectureScene']
-    else:
-        if gl: raise RuntimeError('--renderer opengl needs --backend local (no GPU in the container)')
-        require('docker'); cmd=['docker','run','--rm','-v',f'{ROOT}:/manim','-w','/manim']
-        if sys.platform.startswith('linux') and hasattr(os,'getuid'): cmd+=['--user',f'{os.getuid()}:{os.getgid()}','-e','HOME=/tmp','-e','XDG_CACHE_HOME=/tmp']
-        for k,v in settings.items(): cmd+=['-e',f'{k}={v}']
-        cmd+=['--entrypoint','manim','manimcommunity/manim:v0.19.0','render',QUALITY[q],'--disable_caching','--media_dir','/manim/'+work.relative_to(ROOT).as_posix(),'-o',s.id,'/manim/engine/scenes.py','LectureScene']; env=os.environ
-    print(f'Rendering {s.id}: {s.title}',flush=True); t0=time.perf_counter()
-    if quiet:  # parallel jobs: one log file per scene instead of interleaved progress bars
-        log=work/'render.log'
-        with log.open('w',encoding='utf-8') as f:
-            if subprocess.run(cmd,cwd=ROOT,env=env,stdout=f,stderr=subprocess.STDOUT).returncode: raise RuntimeError(f'{s.id} failed, see {log}')
-    else: run(cmd,cwd=ROOT,env=env)
-    matches=[p for p in work.rglob(s.id+'.mp4') if 'partial_movie_files' not in p.parts]
-    if len(matches)!=1: raise RuntimeError(f'Expected one complete clip, found {matches}')
-    shutil.copy2(matches[0],target); print(f'Done {s.id}: {time.perf_counter()-t0:.1f} s for {s.duration} s of video',flush=True)
+@functools.lru_cache(maxsize=64)
+def _methods(path,mtime):
+    """{method: its code} and the rest of a file, so that a change in one animation does not affect all others."""
+    text=Path(path).read_text(encoding='utf-8'); lines=text.split('\n'); found=coursefile.animations(text)[0]
+    code={k:'\n'.join(lines[a:b]) for k,(a,b) in found.items()}
+    for a,b in sorted(found.values(),reverse=True): del lines[a:b]
+    return code,'\n'.join(lines)
 
-def render_all(scenes,q,backend,force=False,renderer='cairo',jobs=1):
-    if jobs<=1:
-        for s in scenes: render(s,q,backend,force,renderer)
-        return
+def fingerprint(s):
+    """Hash of everything that decides how the clip of a scene looks."""
+    m=s.course.meta; parts=[s.id,s.title,s.duration,s.visual,*(m.get(k) for k in ('title','author','tagline','footer','links','language'))]
+    if s.visual=='builtin': parts.append(s.spec.read_text(encoding='utf-8') if s.spec.is_file() else '')
+    else:
+        files={p.stem:_methods(str(p),p.stat().st_mtime_ns) for p in sorted(s.course.visuals.glob('*.py'))}; todo=['v_'+s.visual]; seen=set(); used=set()
+        while todo:
+            name=todo.pop()
+            if name in seen: continue
+            seen.add(name)
+            for stem,(code,rest) in files.items():
+                if name in code: parts.append(code[name]); used.add(stem); todo+=re.findall(r'\bv_\w+',code[name])
+        for stem in sorted(used): parts.append(files[stem][1]); parts+=[files[o][1] for o in files if o!=stem and re.search(rf'\b(from|import)\s+{o}\b',files[stem][1])]
+    return hashlib.sha256(json.dumps(parts,ensure_ascii=False).encode()).hexdigest()
+
+def mark_file(s,q): return s.course.work/q/f'{s.id}.inputs'
+def clip_state(s,q):
+    """'none', 'old' (script or animation changed since) or 'ok'. Clips from a loaded file have no mark and count as ok."""
+    if not os.path.isfile(clip_path(s,q)): return 'none'
+    p=mark_file(s,q); return 'ok' if not p.is_file() or p.read_text()==fingerprint(s) else 'old'
+
+def remember_clips(course):
+    """Before a change: note what the existing clips show, so that the change can be noticed."""
+    for q in QUALITY:
+        if not (course.out/q).is_dir(): continue
+        for s in load_scenes(False,course):
+            p=mark_file(s,q)
+            if clip_path(s,q).is_file() and not p.is_file(): p.parent.mkdir(parents=True,exist_ok=True); p.write_text(fingerprint(s))
+
+# ---------- rendering ----------
+def manim_error(log):
+    """The line of a Manim log that says what went wrong."""
+    lines=[re.sub(r'[│╭╮╰╯─❱]+',' ',l).strip() for l in log.splitlines()]; hits=[l for l in lines if re.match(r'(\w+\.)*\w*(Error|Exception)\b',l)]
+    tex=[l for l in lines if l.startswith('! ')]
+    return ' '.join((tex[-1:] or hits[-1:] or lines[-1:] or ['Unknown error'])[0].split())[:400]
+
+def manim(settings,q,work,name,log,still=False,backend='local'):
+    """Run Manim for one scene. settings: COURSE_* values. Returns the finished file."""
+    flags=['render',*(['-ql','-s'] if still else [QUALITY[q]]),'--disable_caching']
+    if backend=='local': cmd=[*paths.python(),'--manim',*flags,'--media_dir',str(work),'-o',name,str(ENGINE),'LectureScene']; env=paths.tool_env()|settings
+    else:
+        if not paths.program('docker'): raise RuntimeError('Docker not found.')
+        inside=lambda p:'/manim/'+Path(p).relative_to(ROOT).as_posix(); cmd=['docker','run','--rm','-v',f'{ROOT}:/manim','-w','/manim']
+        if sys.platform.startswith('linux'): cmd+=['--user',f'{os.getuid()}:{os.getgid()}','-e','HOME=/tmp','-e','XDG_CACHE_HOME=/tmp']
+        for k,v in settings.items(): cmd+=['-e',f'{k}={inside(v) if k in ("COURSE_META","COURSE_VISUALS","COURSE_SPEC") else v}']
+        cmd+=['--entrypoint','manim','manimcommunity/manim:v0.19.0',*flags,'--media_dir',inside(work),'-o',name,'/manim/engine/scenes.py','LectureScene']; env=os.environ
+    log.parent.mkdir(parents=True,exist_ok=True)
+    try:
+        with log.open('wb') as f: run(cmd,log=f,env=env)
+    except subprocess.CalledProcessError: raise RuntimeError(manim_error(log.read_text(encoding='utf-8',errors='replace'))) from None
+    matches=[p for p in work.rglob(name+('.png' if still else '.mp4')) if 'partial_movie_files' not in p.parts]
+    if len(matches)!=1: raise RuntimeError(f'Expected one finished file, found {len(matches)}')
+    return matches[0]
+
+def settings(s,meta=None,visuals=None,spec=None): return {'COURSE_VISUAL':s.visual,'COURSE_TITLE':s.title,'COURSE_ID':s.id,'COURSE_DURATION':str(s.duration),'COURSE_META':str(meta or s.course.base/'course.json'),'COURSE_VISUALS':str(visuals or s.course.visuals),'COURSE_SPEC':str(spec or s.spec)}
+
+def render(s,q,backend='local',force=False):
+    """Render a scene unless its clip is up to date. Returns the seconds it took, None if there was nothing to do."""
+    target=clip_path(s,q)
+    if not force and clip_state(s,q)=='ok': print(f'{s.id} is up to date',flush=True); return None
+    print(f'Rendering {s.id}: {s.title}',flush=True); t0=time.perf_counter(); state=fingerprint(s); work=s.course.work/q/s.id; shutil.rmtree(work,ignore_errors=True)
+    made=manim(settings(s),q,work,s.id,s.course.work/q/f'{s.id}.log',backend=backend)
+    target.parent.mkdir(parents=True,exist_ok=True); tmp=target.with_suffix('.tmp'); shutil.copy2(made,tmp); os.utime(tmp); replace(tmp,target); mark_file(s,q).write_text(state)
+    shutil.rmtree(work,ignore_errors=True); t=time.perf_counter()-t0; print(f'Done {s.id}: {t:.1f} s for {s.duration} s of video',flush=True); return t
+
+def replace(tmp,target):
+    """os.replace, but patient: on Windows the page may just be reading the old video."""
+    for i in range(20):
+        try: return os.replace(tmp,target)
+        except PermissionError:
+            if i==19: raise
+            time.sleep(.25)
+
+def render_all(scenes,q,backend,force=False,jobs=1):
     failed=[]
     with ThreadPoolExecutor(jobs) as pool:
-        for f in as_completed([pool.submit(render,s,q,backend,force,renderer,True) for s in scenes]):
+        work={pool.submit(render,s,q,backend,force):s for s in scenes}
+        for f in as_completed(work):
             try: f.result()
-            except (RuntimeError,OSError) as e: failed.append(str(e)); print(f'ERROR: {e}',file=sys.stderr,flush=True)
-    if failed: raise RuntimeError(f'{len(failed)} of {len(scenes)} scenes failed')
+            except (RuntimeError,OSError) as e: failed.append(work[f].id); print(f'ERROR {work[f].id}: {e}',file=sys.stderr,flush=True)
+    if failed: raise RuntimeError(f'{len(failed)} of {len(scenes)} scenes failed: {", ".join(sorted(failed))}. Logs: {scenes[0].course.work/q}')
 
 def tc(t):
     return f'{int(t)//3600:02d}:{int(t)%3600//60:02d}:{int(t)%60:02d}.{round(t%1*1000)%1000:03d}'
 
 def assemble(scenes,q,require_voice=False,intro=True,encoder='x264',voice_lufs=None):
-    require('ffmpeg'); require('ffprobe'); gpu=nvenc_ffmpeg() if encoder in ('auto','nvenc') else None
+    gpu=nvenc_ffmpeg() if encoder in ('auto','nvenc') else None
     if encoder=='nvenc' and not gpu: raise RuntimeError('No FFmpeg with a working h264_nvenc found. See README.md (GPU).')
-    ffmpeg=gpu or 'ffmpeg'; vcodec=['-c:v','h264_nvenc','-preset','p5','-rc','vbr','-cq','19','-b:v','0'] if gpu else ['-c:v','libx264','-preset','fast','-crf','18']
+    exe=gpu or ffmpeg(); vcodec=['-c:v','h264_nvenc','-preset','p5','-rc','vbr','-cq','19','-b:v','0'] if gpu else ['-c:v','libx264','-preset','fast','-crf','18']
     print(f"Video encoder: {'h264_nvenc (GPU)' if gpu else 'libx264 (CPU)'}",flush=True)
     for s in scenes:
         if not clip_path(s,q).exists(): raise RuntimeError(f'Missing clip {s.id}. Run render first.')
         if require_voice and s.audio is None: raise RuntimeError(f'Missing narration for {s.id}: {s.folder}/voiceover/{s.id}.wav')
     course=scenes[0].course; out=course.out
     for episode in sorted({s.episode for s in scenes}):
-        group=[s for s in scenes if s.episode==episode]; dest=out/q/episode; output=dest/(f'{episode}_complete.mp4' if len(group)==sum(x.episode==episode for x in load_scenes(False,course)) else f'{group[0].id}_voiced.mp4')
-        if intro and course.intro and episode!=course.intro[:2] and group[0].id.endswith('_01'):  # every complete lesson starts with the course intro ("intro" in course.json)
+        group=[s for s in scenes if s.episode==episode]; dest=out/q/episode; whole=len(group)==sum(x.episode==episode for x in load_scenes(False,course)); output=dest/(f'{episode}_complete.mp4' if whole else f'{group[0].id}_voiced.mp4')
+        if intro and course.intro and episode!=course.intro[:2] and whole:  # every complete lesson starts with the course intro ("intro" in course.json)
             title=next(x for x in load_scenes(False,course) if x.id==course.intro)
             if not clip_path(title,q).exists(): raise RuntimeError(f'Missing intro clip {course.intro}. Render that scene first.')
             group=[title]+group
@@ -168,7 +249,7 @@ def assemble(scenes,q,require_voice=False,intro=True,encoder='x264',voice_lufs=N
             for i,s in enumerate(group):
                 vid=clip_path(s,q); voice=s.audio; music=s.folder/'music'/f'{s.id}.wav'; music=music if music.is_file() else None
                 vd=duration(vid); ad=duration(voice) if voice else 0; target=max(vd,ad+.15 if voice else vd,duration(music) if music else 0)
-                part=tdir/f'{i:03}.mp4'; cmd=[ffmpeg,'-hide_banner','-loglevel','error','-y','-i',vid]
+                part=tdir/f'{i:03}.mp4'; cmd=[exe,'-hide_banner','-loglevel','error','-y','-i',vid]
                 if voice: cmd+=['-i',voice]
                 else:
                     print(f'{s.id}: no voice file, adding silence',flush=True); cmd+=['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
@@ -181,15 +262,14 @@ def assemble(scenes,q,require_voice=False,intro=True,encoder='x264',voice_lufs=N
                 cmd+=['-vf',f'tpad=stop_mode=clone:stop_duration={extra:.6f},fps=30,format=yuv420p','-ac','2','-t',f'{target:.6f}',*vcodec,'-c:a','aac','-b:a','192k',part]
                 run(cmd); actual=duration(part); entries.append([s.id,tc(offset),tc(offset+actual),s.title,str(voice.relative_to(course.base) if voice.is_relative_to(course.base) else voice) if voice else '',s.voice]); offset+=actual; parts.append(part)
             concat=tdir/'concat.txt'; concat.write_text(''.join(f"file '{p.name}'\n" for p in parts),encoding='utf-8')
-            run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',output])
+            run([ffmpeg(),'-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',concat,'-c','copy','-movflags','+faststart',tdir/'done.mp4']); replace(tdir/'done.mp4',output)
         with output.with_suffix('.csv').open('w',newline='',encoding='utf-8-sig') as f:
             w=csv.writer(f); w.writerow(['scene','start','end','title','voice_file','narration']); w.writerows(entries)
         print(f'Created {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output} and cue CSV',flush=True)
 
 def visual_methods(course):
-    import ast
     files=[f for f in sorted(course.visuals.glob('*.py')) if f.stem not in coursefile.RESERVED]
-    return {n.name[2:] for f in files for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}
+    return {name[2:] for f in files for name in coursefile.animations(f.read_text(encoding='utf-8'))[0]}
 
 def import_course(raw,update=False):
     """Load a .course file (content or path) into courses/<id>/. Returns (Course, warnings). Runs nothing from the file."""
@@ -198,6 +278,9 @@ def import_course(raw,update=False):
         c,warnings=import_course(coursefile.read_full(raw),update); return c,warnings+coursefile.restore_media(c,raw)[1]
     data,warnings=coursefile.load(raw)
     base=ROOT/'courses'/data['id']
+    if (base/'course.json').is_file() and update:
+        import edit
+        remember_clips(get_course(data['id'])); [edit.remember_voice(s) for s in load_scenes(False,get_course(data['id']))]
     if (base/'course.json').is_file() and not update: raise FileExistsError(f'The course "{data["id"]}" is already loaded.')
     coursefile.unpack(data,base); return get_course(data['id']),warnings
 
@@ -210,7 +293,7 @@ def main():
     a=sub.add_parser('export',help='Write the course to a .course file'); a.add_argument('file',type=Path,nargs='?'); a.add_argument('--full',action='store_true',help='include voice-overs, takes and rendered videos (a ZIP inside, can be large)')
     for name in ['render','assemble']:
         a=sub.add_parser(name); a.add_argument('target',help='all, a chapter (chapter1), an episode (01) or a scene (01_02)'); a.add_argument('--quality',choices=QUALITY,default='preview')
-        if name=='render': a.add_argument('--backend',choices=['docker','local'],default='docker'); a.add_argument('--force',action='store_true'); a.add_argument('--renderer',choices=['cairo','opengl'],default='cairo',help='opengl = GPU drawing, experimental: check labels, writes to renders/<quality>_opengl'); a.add_argument('--jobs',type=int,default=1,help='scenes rendered in parallel (CPU cores)')
+        if name=='render': a.add_argument('--backend',choices=['docker','local'],default='local'); a.add_argument('--force',action='store_true',help='also scenes that did not change'); a.add_argument('--jobs',type=int,default=paths.workers(),help='scenes rendered in parallel (CPU cores)')
         else: a.add_argument('--require-voice',action='store_true'); a.add_argument('--voice-lufs',type=float,help='bring the narration of every scene to this loudness, e.g. -16'); a.add_argument('--encoder',choices=['auto','nvenc','x264'],default='x264',help='nvenc = NVIDIA GPU, auto = GPU if it works, else CPU'); a.add_argument('--no-intro',action='store_true',help='do not prepend the course intro')
     args=p.parse_args()
     if args.cmd=='import':
@@ -234,7 +317,7 @@ def main():
         bad=[f'{s.id}: {e}' for s in scenes if s.visual=='builtin' for e in (coursefile.check_visual(json.loads(s.spec.read_text(encoding='utf-8'))) if s.spec.is_file() else [f'{s.spec} is missing'])]
         if bad: raise ValueError('\n'.join(bad))
         print(f'OK: {len(scenes)} Markdown scenes, {sum(s.duration for s in scenes)} seconds; all visual IDs implemented.')
-    elif args.cmd=='render': render_all(select(args.target,course),args.quality,args.backend,args.force,args.renderer,args.jobs)
+    elif args.cmd=='render': render_all(select(args.target,course),args.quality,args.backend,args.force,args.jobs)
     elif args.cmd=='assemble': assemble(select(args.target,course),args.quality,args.require_voice,not args.no_intro,args.encoder,args.voice_lufs)
 if __name__=='__main__':
     sys.modules['render']=sys.modules['__main__']  # course.pack() uses this module

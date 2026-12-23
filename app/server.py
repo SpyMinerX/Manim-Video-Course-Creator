@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""Voice-over recorder: teleprompter, takes and take editing in the browser.
+"""The app: a page in the browser and this local server. Start it with: python main.py
 
-    python tools/recorder/server.py            # opens http://127.0.0.1:8790
-
-Standard library only, reachable from this computer only. Takes are kept in
-<episode>/voiceover/takes/<scene id>/ (git-ignored), the finished cut goes to
-<episode>/voiceover/<scene id>.wav, which is where render.py assemble looks for it.
+Standard library only, reachable from this computer only. Everything a course consists of is in courses/<id>/. Takes are
+kept in <episode>/voiceover/takes/<scene id>/, the finished cut goes to <episode>/voiceover/<scene id>.wav.
 """
 from __future__ import annotations
-import argparse, atexit, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, webbrowser
+import argparse, atexit, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
-HERE=Path(__file__).resolve().parent
-sys.path[:0]=[str(HERE.parents[1]),str(HERE)]
-import audio, course, render
+SOURCE=Path(__file__).resolve().parent
+sys.path[:0]=[str(SOURCE.parent),str(SOURCE)]
+import audio, course, edit, jobs, paths, render
+HERE=paths.HERE/'app'
 
-STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
+STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
 MAX_BODY=512*1024*1024
 LOCK=threading.Lock()
 TEMP=Path(tempfile.mkdtemp(prefix='recorder-')); atexit.register(shutil.rmtree,TEMP,True)  # full .course files on their way in and out
+SEEN=[time.time(),False]  # last sign of life of the page, page closed
 LISTENING={}  # the running recording: {session id: audio.Listener}
 
 def segments(s):
@@ -30,12 +29,19 @@ def segments(s):
     for g in segs: g.update(pause=round(g['pause']*scale,1),speech=round(g['speech'],2))
     return segs
 
+def timing(voice,animation,wpm,duration=None):
+    """Estimated length of a text, and where each line starts as a fraction of the scene."""
+    segs=course.sentences(voice,animation,wpm); seconds=course.estimate(voice,animation,wpm); t=.3; starts=[]
+    for g in segs: starts.append(t); t+=g['speech']+g['pause']
+    end=max(t+.3,duration or 0) if duration is None or t>duration else t+.3
+    return {'seconds':seconds,'lines':[{'text':g['text'],'at':round(min(.95,a/end),3)} for g,a in zip(segs,starts)]}
+
 def takes_dir(s): return s.folder/'voiceover'/'takes'/s.id
 def take_files(s): return sorted(p.name for p in takes_dir(s).glob('take_*.wav'))
 def clip(s):
-    for q in ('final','medium','preview'):
-        p=render.clip_path(s,q)
-        if p.is_file(): return p
+    """The clip to show: the best quality that is up to date, else the newest."""
+    found=[render.clip_path(s,q) for q in ('final','medium','preview') if render.clip_state(s,q)=='ok']
+    return found[0] if found else max((p for q in render.QUALITY if (p:=render.clip_path(s,q)).is_file()),key=lambda p:p.stat().st_mtime,default=None)
 
 def read_json(p,default):
     try: return json.loads(p.read_text(encoding='utf-8'))
@@ -47,10 +53,12 @@ def write_atomic(p,data):
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def is_wav(b): return b[:4]==b'RIFF' and b[8:12]==b'WAVE'
 
+@functools.lru_cache(maxsize=256)
+def episode_title(path,mtime): return re.match(r'#\s+\d\d\s+·\s+(.+)',Path(path).read_text(encoding='utf-8'))[1].strip()
 def summary(s):
     chapter=0 if s.folder.parent==s.course.videos else int(s.folder.parent.name[:2])
-    heading=re.match(r'#\s+\d\d\s+·\s+(.+)',(s.folder/'scenes.md').read_text(encoding='utf-8'))
-    return {'id':s.id,'course':s.course.id,'title':s.title,'duration':s.duration,'episode':s.episode,'episodeTitle':heading[1].strip(),'chapter':chapter,'takes':len(take_files(s)),'voice':s.audio is not None}
+    md=f'{s.folder}/scenes.md'; states={render.clip_state(s,q) for q in render.QUALITY}
+    return {'id':s.id,'course':s.course.id,'title':s.title,'duration':s.duration,'episode':s.episode,'episodeTitle':episode_title(md,os.stat(md).st_mtime_ns),'chapter':chapter,'takes':len(take_files(s)),'voice':edit.voice_state(s),'clip':'ok' if 'ok' in states else 'old' if 'old' in states else 'none'}
 
 def course_info(c): return {'id':c.id,'title':c.meta.get('title') or c.id,'language':c.meta.get('language','de')}
 
@@ -75,6 +83,9 @@ class Handler(BaseHTTPRequestHandler):
     def handle_any(self):
         try: self.route()
         except (ConnectionError,TimeoutError): self.close_connection=True
+        except edit.Conflict as e: self.error(409,str(e),conflict=True)
+        except course.CourseError as e: self.error(400,'Please correct this first.',problems=e.problems)
+        except (ValueError,RuntimeError) as e: self.error(400,str(e),log=getattr(e,'log',None))
         except Exception as e:
             print(f'{self.command} {self.path}: {type(e).__name__}: {e}',file=sys.stderr)
             try: self.error(500,f'{type(e).__name__}: {e}')
@@ -107,8 +118,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in allowed or (origin and origin.removeprefix('http://') not in allowed): return self.error(403,'Forbidden')
         path,_,query=self.path.partition('?'); get=self.command=='GET'
         if get and path in STATIC: name,ctype=STATIC[path]; return self.reply((HERE/name).read_bytes(),ctype=ctype)
-        if get and path=='/guide.md': return self.reply((render.HERE/'COURSE_FORMAT.md').read_bytes(),ctype='text/markdown')
-        if get and path=='/example.course': return self.reply((render.HERE/'examples/pendulum.course').read_bytes())
+        if get and path=='/guide.md': return self.reply((paths.HERE/'COURSE_FORMAT.md').read_bytes(),ctype='text/markdown')
+        if get and path=='/example.course': return self.reply((paths.HERE/'examples/pendulum.course').read_bytes())
         if get and path=='/api/courses': return self.reply([course_info(c) for c in render.courses()])
         if path=='/api/courses' and self.command=='POST':  # a .course file; nothing in it is executed here
             if not (upload:=self.upload()): return
@@ -118,13 +129,47 @@ class Handler(BaseHTTPRequestHandler):
             except FileExistsError as e: return self.error(409,str(e))
             finally: upload.unlink(missing_ok=True)
             return self.reply({**course_info(c),'warnings':warnings})
-        if get and path=='/api/features': return self.reply(audio.features())
+        if get and path=='/api/features': return self.reply({**audio.features(),'app':paths.FROZEN,'workers':paths.workers(),'schema':{k:course.schema(v) for k,v in course.VISUALS.items()}})
+        if get and path=='/api/ping': SEEN[:]=[time.time(),False]; return self.reply({'app':'video-course-creator'})
+        if self.command=='POST' and path=='/api/bye': SEEN[1]=True; self.body(); return self.reply({'ok':True})
+        if get and path=='/api/jobs': SEEN[:]=[time.time(),False]; return self.reply([j.info() for j in reversed(jobs.JOBS)])
+        if self.command=='POST' and path=='/api/jobs/pause': jobs.PAUSED[0]=time.time()+900 if 'on=1' in query else 0; self.body(); return self.reply({'ok':True})
+        if self.command=='POST' and (n:=re.fullmatch(r'/api/jobs/(\d+)/stop',path)): self.body(); jobs.stop(int(n[1])); return self.reply({'ok':True})
+        if self.command=='POST' and path=='/api/preview/stop': self.body(); jobs.PREVIEW[0] and jobs.PREVIEW[0].stop(); return self.reply({'ok':True})
+        if self.command=='POST' and path=='/api/new':
+            if not (body:=self.body()): return
+            with LOCK: return self.reply(course_info(edit.create(json.loads(body))))
+        if get and (n:=re.fullmatch(r'/preview/(preview-\d+)/(\d\d_\d\d\.(png|mp4))',path)):
+            found=next(iter((TEMP/n[1]).rglob(n[2])),None); return self.send_file(found,'image/png' if n[3]=='png' else 'video/mp4') if found else self.error(404,'Not found')
         m=re.fullmatch(r'/api/([a-z0-9][a-z0-9-]*)/(.+)',path)
         try: c=m and render.get_course(m[1])
         except ValueError: c=None
         if not c: return self.error(404,'Not found')
         if get and m[2]=='scenes': return self.reply([summary(s) for s in render.load_scenes(False,c)])
         if get and m[2]=='file': return self.reply(render.export_course(c).encode(),ctype='application/octet-stream')
+        if get and m[2]=='outline': return self.reply({**edit.outline(c),'trusted':edit.trusted(c)})
+        if get and m[2]=='status': return self.reply(jobs.status(c,(parse_qs(query).get('q') or ['final'])[0]))
+        if get and (n:=re.fullmatch(r'method/([a-z0-9_]+)',m[2])) and (x:=edit.methods(edit.doc(c)['python']).get(n[1])): return self.reply({'source':x['source'],'file':x['file']})
+        if get and (n:=re.fullmatch(r'python/([a-z][a-z0-9_]*\.py)',m[2])) and (c.visuals/n[1]).is_file(): return self.reply({'text':(c.visuals/n[1]).read_text(encoding='utf-8')})
+        if get and (n:=re.fullmatch(r'log/(preview|medium|final)/(\d\d_\d\d)',m[2])):
+            p=c.work/n[1]/f'{n[2]}.log'; return self.reply({'log':p.read_text(encoding='utf-8',errors='replace')[-20000:] if p.is_file() else ''})
+        if get and (n:=re.fullmatch(r'video/(preview|medium|final)/(\d\d)',m[2])) and (p:=c.out/n[1]/n[2]/f'{n[2]}_complete.mp4').is_file(): return self.send_file(p,'video/mp4')
+        if self.command=='POST' and (n:=re.fullmatch(r'change/([a-z_]+)',m[2])):
+            if not (body:=self.body()): return
+            with LOCK: return self.reply({'open':edit.change(c,n[1],json.loads(body))})
+        if self.command=='POST' and m[2] in ('render','show','trust','estimate') or self.command=='POST' and (n:=re.fullmatch(r'(save|preview)/(\d\d_\d\d)',m[2])):
+            if not (body:=self.body()): return
+            b=json.loads(body)
+            if m[2]=='estimate': return self.reply(timing(b['voice'],b['animation'],c.meta.get('wpm',150),b.get('duration')))
+            if m[2]=='trust': edit.trust(c); return self.reply({'ok':True})
+            if m[2]=='show': return self.reply({'ok':show(c.out/b['quality']/b['episode'])})
+            if m[2]!='render' and n[1]=='save':
+                with LOCK: edit.save_scene(c,n[2],b); return self.reply(edit.scene_info(c,n[2]))
+            if not edit.trusted(c): return self.error(403,'This course contains its own Python code.',trust=True)
+            if m[2]=='render': return self.reply({'job':jobs.start(c,b).id})
+            try: made,t=jobs.preview(c,n[2],b,TEMP,b.get('still',True))
+            except render.Cancelled: return self.reply({'stopped':True})
+            return self.reply({'url':f'/preview/{made.relative_to(TEMP).parts[0]}/{made.name}','seconds':round(t,1)})
         if self.command=='POST' and m[2]=='full':  # build the file first, then the browser downloads it straight to disk
             for p in TEMP.glob('*-full.course'):
                 try: p.unlink()
@@ -138,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         if not s: return self.error(404,'Not found')
         kind,name=m[1],m[3]; folder=takes_dir(s); q={k:v[0] for k,v in parse_qs(query).items()}
         if get and kind=='scene':
-            c=clip(s); return self.reply({**summary(s),'animation':s.animation,'segments':segments(s),'files':take_files(s),'clip':c.parent.parent.name if c else None,'project':read_json(folder/'project.json',None)})
+            c=clip(s); return self.reply({**summary(s),'animation':s.animation,'segments':segments(s),'files':take_files(s),'clip':f'{c.parent.parent.name}-{c.stat().st_mtime_ns}' if c else None,'clipOld':bool(c) and render.clip_state(s,c.parent.parent.name)=='old','voiceState':edit.voice_state(s),'editor':edit.scene_info(s.course,s.id),'project':read_json(folder/'project.json',None)})
         if get and kind=='clip' and (c:=clip(s)): return self.send_file(c,'video/mp4')
         if get and kind=='take' and name and (folder/name).is_file():
             return self.send_file(audio.clean(folder/name,q['clean'],s.course.meta.get('language','de')) if q.get('clean') in audio.STRENGTH else folder/name,'audio/wav')
@@ -175,13 +220,20 @@ class Handler(BaseHTTPRequestHandler):
         if kind=='export':
             target=s.folder/'voiceover'/f'{s.id}.wav'; marker=folder/'export.json'; old=s.audio
             ours=old==target and read_json(marker,{}).get('sha256')==digest(target)
-            if old and not ours and 'overwrite' not in q: return self.error(409,f'{old.name} already exists and was not made by this recorder.',exists=old.name)
+            if old and not ours and 'overwrite' not in q: return self.error(409,f'{old.name} already exists and was not made in this app.',exists=old.name)
             with LOCK:
                 if old and not ours:  # keep the foreign recording, and never leave two files for one scene ID
                     folder.mkdir(parents=True,exist_ok=True); shutil.move(old,folder/f'replaced_{time.strftime("%Y%m%d-%H%M%S")}{old.suffix}')
-                write_atomic(target,body); write_atomic(marker,json.dumps({'sha256':hashlib.sha256(body).hexdigest()}).encode())
+                write_atomic(target,body); write_atomic(marker,json.dumps({'sha256':hashlib.sha256(body).hexdigest(),'text':s.voice}).encode())
             return self.reply({'file':target.relative_to(render.ROOT).as_posix()})
         self.error(404,'Not found')
+
+def show(folder):
+    """Open a folder in the file manager."""
+    if not folder.is_dir(): return False
+    if paths.WINDOWS: os.startfile(folder)
+    else: subprocess.Popen(['open' if sys.platform=='darwin' else 'xdg-open',str(folder)])
+    return True
 
 class Server(ThreadingHTTPServer):
     allow_reuse_address=os.name!='nt'  # on Windows this would let two programs share one port
@@ -194,19 +246,50 @@ def open_server(port):
 
 def use_venv():
     """Started with a Python without Vosk: run again with the one in .venv, where setup_audio.py installs it."""
-    if audio.features()['listen'] is True or os.environ.get('RECORDER_VENV'): return
-    for p in (render.ROOT/'.venv/Scripts/python.exe',render.ROOT/'.venv/bin/python'):
+    if paths.FROZEN or audio.features()['listen'] is True or os.environ.get('RECORDER_VENV'): return
+    for p in (paths.HERE/'.venv/Scripts/python.exe',paths.HERE/'.venv/bin/python'):
         if p.is_file() and p.resolve()!=Path(sys.executable).resolve():
             try: sys.exit(subprocess.run([str(p),*sys.argv],env=os.environ|{'RECORDER_VENV':'1'}).returncode)
             except KeyboardInterrupt: sys.exit(0)
 
+def open_window(url):
+    """Edge or Chrome as a window of its own with its own settings, else a tab in the default browser."""
+    if paths.WINDOWS: places=[Path(os.environ.get(v,'C:/'))/p for p in ('Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe') for v in ('ProgramFiles','ProgramFiles(x86)','LocalAppData')]
+    elif sys.platform=='darwin': places=[Path(r)/f'Applications/{n}.app/Contents/MacOS/{n}' for r in ('/',Path.home()) for n in ('Google Chrome','Microsoft Edge','Chromium')]
+    else: places=[Path(p) for n in ('google-chrome','chromium','microsoft-edge') if (p:=shutil.which(n))]
+    for p in places:
+        if p.is_file():
+            try: subprocess.Popen([str(p),f'--app={url}',f'--user-data-dir={paths.ROOT/".cache/window"}','--no-first-run','--no-default-browser-check','--window-size=1500,940'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); return
+            except OSError: pass
+    webbrowser.open(url)
+
+def running():
+    """Address of an app that is already open with the same data, else None."""
+    try:
+        port=int((paths.ROOT/'.cache/port').read_text())
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/ping',timeout=2) as r: return f'http://127.0.0.1:{port}' if json.loads(r.read()).get('app')=='video-course-creator' else None
+    except (OSError,ValueError): return None
+
+def close_with_window(server):
+    """End the program when its window is closed, but finish rendering first."""
+    last=SEEN[0]; quiet=0  # seconds without a sign of life, counted here so that a sleeping computer does not end the program
+    while True:
+        time.sleep(2); quiet=0 if SEEN[0]!=last else quiet+2; last=SEEN[0]
+        if quiet>(75 if SEEN[1] else 900) and not jobs.active(): server.shutdown(); return
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--port',type=int,default=8790); p.add_argument('--no-browser',action='store_true'); a=p.parse_args()
-    use_venv()
+    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--port',type=int,default=8790); p.add_argument('--no-browser',action='store_true',help='only start the server'); p.add_argument('--serve',action='store_true',help=argparse.SUPPRESS); p.add_argument('--window',action='store_true',help='open as a window and end when it is closed (always on in the packaged app)'); a=p.parse_args()
+    use_venv(); (paths.ROOT/'.cache').mkdir(parents=True,exist_ok=True); window=(a.window or paths.FROZEN) and not a.no_browser
+    if paths.FROZEN: sys.stdout=sys.stderr=open(paths.ROOT/'.cache/app.log','w',encoding='utf-8',buffering=1)
+    if window and (url:=running()): return open_window(url)
+    if paths.FROZEN and sys.platform=='darwin' and window and not a.serve:  # macOS starts an app only once; a separate server lets it be opened again while it renders
+        subprocess.Popen([sys.executable,'--serve'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True); return
     if audio.features()['listen'] is True: threading.Thread(target=audio.Listener.load,daemon=True).start()
-    server=open_server(a.port); url=f'http://127.0.0.1:{server.server_port}'
-    print(f'Recorder: {url}  (Ctrl+C to stop)',flush=True)
-    if not a.no_browser: webbrowser.open(url)
+    server=open_server(a.port); url=f'http://127.0.0.1:{server.server_port}'; (paths.ROOT/'.cache/port').write_text(str(server.server_port))
+    print(f'Video Course Creator: {url}  (Ctrl+C to stop)',flush=True)
+    if window: SEEN[0]=time.time(); open_window(url); threading.Thread(target=close_with_window,args=(server,),daemon=True).start()
+    elif not a.no_browser: webbrowser.open(url)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
+    finally: jobs.stop_all()
 if __name__=='__main__': main()

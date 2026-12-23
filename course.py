@@ -5,7 +5,7 @@ folders, pack() reads the folders back. A full .course file is a ZIP with the sa
 takes and videos (save_full, restore_media). Existing recordings and videos are never deleted or overwritten by a file.
 The format is described for people and AI agents in COURSE_FORMAT.md."""
 from __future__ import annotations
-import ast, base64, json, math, os, re, shutil, time, zipfile, zlib
+import ast, functools, base64, json, math, os, re, shutil, time, zipfile, zlib
 from pathlib import Path
 VERSION=1
 COLORS=('blue','yellow','green','pink','white','muted')
@@ -72,19 +72,20 @@ def _expr(v):
     try: compile_expr(v)
     except ValueError as e: return str(e)
 def _obj(required,optional={}):
-    fields={**required,**optional}
+    fields={**required,**optional}  # the attribute .schema describes the fields to the editor
     def check(v,where=''):
         if not isinstance(v,dict): return ['must be an object {…}']
         out=[f'"{k}" is missing' for k in required if k not in v]+[f'unknown field "{k}"' for k in v if k not in fields]
         for k,f in fields.items():
             if k in v: out+=[f'"{k}" {e}' if not e.startswith('[') else f'"{k}"{e}' for e in _run(f,v[k])]
         return out
-    return check
+    check.schema={'kind':'obj','fields':{k:{**schema(f),'required':k in required} for k,f in fields.items()}}; return check
 def _list(item,low,high):
     def check(v):
         if not isinstance(v,list) or not low<=len(v)<=high: return [f'must be a list with {low} to {high} entries']
         return [f'[{i+1}] {e}' for i,x in enumerate(v) for e in _run(item,x)]
-    return check
+    check.schema={'kind':'list','min':low,'max':high,'of':schema(item)}; return check
+def schema(f): return getattr(f,'schema',None) or {'kind':f.__name__.strip('_')}
 def _run(f,v): r=f(v); return r if isinstance(r,list) else [r] if r else []
 def _item(v):  # "text" or {"text"|"math", "color", "at"}
     if isinstance(v,str): return _text(v)
@@ -117,6 +118,14 @@ def check_visual(v):
     return out
 
 # ---------- reading a file ----------
+@functools.lru_cache(maxsize=256)
+def animations(code):
+    """({method: (first line - 1, last line)} of the v_... methods in Python code, syntax error or None). Does not run it."""
+    try: tree=ast.parse(code)
+    except (SyntaxError,ValueError) as e: return {},f'line {getattr(e,"lineno","?")}: {getattr(e,"msg",e)}'
+    found=[n for k in tree.body for n in (k.body if isinstance(k,ast.ClassDef) else [k]) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')]
+    return {n.name:(min([n.lineno]+[d.lineno for d in n.decorator_list])-1,n.end_lineno) for n in found},None
+
 def joined(v,sep): return sep.join(v) if isinstance(v,list) and all(isinstance(x,str) for x in v) else v
 
 def load(raw):
@@ -154,9 +163,9 @@ def load(raw):
         code=joined(code,'\n')
         if not isinstance(code,str): bad(f'python/{name}: must be a list of lines'); continue
         if re.search(r'[\x00-\x09\x0b-\x1f]',code): bad(f'python/{name}: contains a control character (LaTeX backslashes must be written twice, indentation must be spaces)'); continue
-        try: tree=ast.parse(code)
-        except (SyntaxError,ValueError) as e: bad(f'python/{name}, line {getattr(e,"lineno","?")}: {getattr(e,"msg",e)}'); continue
-        methods|={n.name[2:] for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name.startswith('v_')}; python[name]=code.rstrip('\n')+'\n'
+        code=code.rstrip('\n')+'\n'; found,error=animations(code)
+        if error: bad(f'python/{name}, {error}'); continue
+        methods|={n[2:] for n in found}; python[name]=code
     c['chapters']=[]; episodes={}; scenes={}; slug=lambda v:isinstance(v,str) and re.fullmatch(r'[a-z0-9][a-z0-9_]{0,59}',v); folders=set()
     chapters=d.get('chapters')
     if not isinstance(chapters,list) or not chapters: bad('"chapters" must be a list with at least one chapter'); chapters=[]
@@ -238,6 +247,8 @@ def write(p,data):
     if p.is_file() and p.read_bytes()==data: return
     tmp=p.with_name(p.name+'.tmp'); tmp.write_bytes(data); os.replace(tmp,p)
 
+def write_meta(base,c): write(base/'course.json',json.dumps({**{k:c[k] for k in META},'chapters':{ch['id']:ch['title'] for ch in c['chapters']}},ensure_ascii=False,indent=2)+'\n')
+
 def unpack(c,base):
     """Write a loaded course to base. An existing course is updated: recordings and takes stay with their episode number,
     the old scripts are kept in backups/, episodes that are gone lose only their scenes.md (renamed)."""
@@ -263,9 +274,9 @@ def unpack(c,base):
     for name,code in c['python'].items(): write(base/'engine'/name,code)
     for p in (base/'engine').glob('*.py'):
         if p.name not in c['python']: p.unlink()
-    write(base/'course.json',json.dumps({**{k:c[k] for k in META},'chapters':{ch['id']:ch['title'] for ch in c['chapters']}},ensure_ascii=False,indent=2)+'\n')
+    write_meta(base,c)
 
-def pack(base):
+def pack(base,music=True):
     """Folders -> normal form."""
     import render
     base=Path(base); videos=base/'videos'; m=meta(base); c={k:m.get(k,'') for k in META}; c['links']=m.get('links',[]); c['wpm']=m.get('wpm',150); c['intro']=m.get('intro'); chapters={}; c['music']={}
@@ -275,7 +286,7 @@ def pack(base):
         for s in render.parse_scenes(md,None):
             spec=folder/'visuals'/f'{s.id}.json'; e['scenes'].append({'id':s.id,'title':s.title,'animation':s.animation,'voice':s.voice,'duration':s.duration,'visual':json.loads(spec.read_text(encoding='utf-8')) if s.visual=='builtin' else s.visual})
             wav=folder/'music'/f'{s.id}.wav'
-            if wav.is_file(): c['music'][s.id]=wav.read_bytes()
+            if music and wav.is_file(): c['music'][s.id]=wav.read_bytes()
     c['chapters']=[chapters[k] for k in sorted(chapters)]; c['python']={p.name:p.read_text(encoding='utf-8').rstrip('\n')+'\n' for p in sorted((base/'engine').glob('*.py')) if p.stem not in RESERVED}; return c
 
 # ---------- full file: ZIP with recordings and videos ----------

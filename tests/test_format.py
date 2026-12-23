@@ -1,7 +1,7 @@
 import base64, http.client, json, re, shutil, sys, tempfile, threading, unittest, zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(ROOT),str(ROOT/'tools/recorder')]
+sys.path[:0]=[str(ROOT),str(ROOT/'app')]
 import course, render, server
 GUIDE=(ROOT/'COURSE_FORMAT.md').read_text(encoding='utf-8')
 EXAMPLE=re.search(r'```json\n(.*?)\n```',GUIDE,re.S)[1]

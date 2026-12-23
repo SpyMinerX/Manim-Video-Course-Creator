@@ -1,15 +1,15 @@
 # Write a `.course` file
 
-You are an AI agent. The user gives you a script, notes or a topic for one or more lecture videos. Turn it into **one `.course` file**. The user loads that file into a recorder (teleprompter for the voice-over) and a renderer (Manim animations, 1920×1080). You do not need any other file, tool or repository.
+You are an AI agent. The user gives you a script, notes or a topic for one or more lecture videos. Turn it into **one `.course` file**. The user loads that file into the app Video Course Creator (teleprompter for the voice-over) and a renderer (Manim animations, 1920×1080). You do not need any other file, tool or repository.
 
-A `.course` file is plain **UTF-8 JSON** with the ending `.course`. (The recorder can also save a ZIP variant with recordings and videos. Never write that one yourself. If you are given one, the script is the file `course.json` inside it.)
+A `.course` file is plain **UTF-8 JSON** with the ending `.course`. (The app can also save a ZIP variant with recordings and videos. Never write that one yourself. If you are given one, the script is the file `course.json` inside it.)
 
 ## How to deliver it
 
 - If you can write files, build the data as a Python dict and save it with `json.dump(data, f, ensure_ascii=False, indent=1)`. This gets all escaping right.
 - If you can only answer in chat, output the complete JSON in one code block and nothing after it. No comments, no trailing commas, no "…" for left-out parts. If it will not fit in one answer, make a smaller course and say which part is missing.
 - **Backslashes:** in JSON every backslash is written twice. LaTeX `\frac{a}{b}` becomes `"\\frac{a}{b}"`. A single `\f`, `\t`, `\n`, `\r` or `\b` silently destroys the formula.
-- If the user comes back with a list of problems from the recorder, fix them all and deliver the whole file again with the same `id`. Existing recordings are kept.
+- If the user comes back with a list of problems from the app, fix them all and deliver the whole file again with the same `id`. Existing recordings are kept.
 
 ## Structure
 
@@ -203,4 +203,4 @@ Only when a drawing or a movement explains something that no built-in visual can
 5. `voice` contains no symbols, formulas or Markdown, and matches what appears on screen.
 6. All facts and calculations come from the script or have been checked.
 
-Then tell the user: load the file in the recorder with **Load course …**.
+Then tell the user: load the file in the app with **Load …**.

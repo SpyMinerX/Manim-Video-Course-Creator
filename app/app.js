@@ -12,7 +12,7 @@ const buffers = new Map();
 const url = (kind, id, course = S.course) => `/api/${course}/${kind}/${id}`;
 async function api(path, opt) {
   const r = await fetch(path, opt), body = await r.json();
-  if (r.status === 404 && path === '/api/courses') throw new Error('The recorder program is older than this page. Stop it with Ctrl+C and start it again.');
+  if (r.status === 404 && path === '/api/courses') throw new Error('The program is older than this page. Close it and start it again.');
   if (!r.ok) throw Object.assign(new Error(body.error || r.statusText), { status: r.status, body });
   return body;
 }
@@ -89,18 +89,24 @@ async function loadScenes(first) {
     const eps = [...new Map(scenes.map(s => [s.episode, s])).values()];
     $('episode').replaceChildren(...eps.map(s => el('option', { value: s.episode, textContent: `${s.episode} · ${s.episodeTitle}` })));
     const want = scenes.find(s => s.id === store('scene.' + C.id)) || scenes.find(s => s.id.endsWith('_01')) || scenes[0];
-    $('episode').value = want.episode; drawScenes(); await openScene(want.id);
+    $('episode').value = want.episode; await openScene(want.id);
   } else drawScenes();
+}
+const ICONS = { mic: 'M8 1a2.2 2.2 0 0 0-2.2 2.2v4a2.2 2.2 0 0 0 4.4 0v-4A2.2 2.2 0 0 0 8 1zM3.8 7.2a4.2 4.2 0 0 0 8.4 0M8 11.4V15M5.5 15h5', film: 'M1.5 3h13v10h-13zM6.5 5.8v4.4l3.8-2.2z' };
+function mark2(name, state, what) { // small symbol: outline = missing, green = there, yellow with a dot = outdated
+  const e = el('span', { className: 'mark ' + state, title: `${what}: ${{ none: 'missing', ok: 'done', old: 'the scene changed since' }[state]}` }); e.setAttribute('role', 'img'); e.setAttribute('aria-label', e.title);
+  e.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16"><path d="${ICONS[name]}"/></svg>`; return e;
 }
 function drawScenes() {
   $('scenes').replaceChildren(...scenes.filter(s => s.episode === $('episode').value).map(s => {
-    const b = el('button', { onclick: guard(() => openScene(s.id)) }, el('span', { textContent: s.title }), el('span', { textContent: s.voice ? '✓' : '', className: 'done', title: 'Voice-over saved' }),
+    const b = el('button', { onclick: guard(() => openScene(s.id)) }, el('span', { textContent: s.title }), el('span', { className: 'marks' }, mark2('mic', s.voice, 'Voice-over'), mark2('film', s.clip, 'Video')),
       el('small', { textContent: `${s.id} · ${s.duration} s` + (s.takes ? ` · ${s.takes} take${s.takes > 1 ? 's' : ''}` : '') }));
     b.setAttribute('aria-current', S?.course === C.id && S.id === s.id); return el('li', {}, b);
   }));
 }
 async function openScene(id) {
   if (live || stop.busy) return toast(live ? 'Stop the recording first.' : 'The last take is still being processed.', true);
+  if (S && !S.stale && tab === 'write' && !await leaveWrite()) return;
   stopPlay(); await save(); const s = await api(url('scene', id, C.id)); S = s; store('scene.' + C.id, id); buffers.clear();
   const old = s.project || {};
   P = { takes: old.takes || [], cut: [], start: 0 };
@@ -117,9 +123,13 @@ async function openScene(id) {
   const lost = P.takes.some(t => t.marks.some(m => !texts.includes(m.text)));
   sel = { line: 0, piece: 0 }; cursor = pick = null; steps = []; lastTake(null);
   $('title').textContent = s.title; $('animation').textContent = s.animation; $('target').textContent = clock(s.duration);
-  $('meta').textContent = `Scene ${s.id} · target ${s.duration} s` + (lost ? ' · the script changed, some recorded lines no longer match it' : '');
-  const v = $('clip'); v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('noclip').textContent = `No video yet. Render it with: python render.py --course ${C.id} render ${id} --backend local`; $('cliplabel').hidden = !s.clip; if (s.clip) v.src = url('clip', id); else v.removeAttribute('src');
+  $('meta').textContent = `Scene ${s.id} · target ${s.duration} s` + (lost ? ' · the text changed, some recorded lines no longer match it' : s.voiceState === 'old' ? ' · the saved voice-over still has the old text' : '');
+  drawClip();
   drawScript(); setLine(0); progress(0); drawScenes(); await showTab(tab);
+}
+function drawClip() {
+  const v = $('clip'), s = S; v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('clipold').hidden = !s.clipOld; $('cliplabel').hidden = !s.clip;
+  if (s.clip) v.src = url('clip', s.id) + '?v=' + s.clip; else v.removeAttribute('src');
 }
 const pauseOf = i => P.cut[i].pause ?? S.segments[i].pause;
 function touch() { dirty = true; clearTimeout(touch.t); touch.t = setTimeout(guard(save), 400); }
@@ -127,7 +137,7 @@ async function save() {
   clearTimeout(touch.t); if (!dirty || !S) return; dirty = false;
   try { await api(url('project', S.id), { method: 'PUT', body: JSON.stringify({ takes: P.takes, cut: P.cut }) }); } catch (e) { dirty = true; throw e; }
 }
-addEventListener('beforeunload', e => { if (live || dirty) { guard(save)(); e.preventDefault(); } });
+addEventListener('beforeunload', e => { if (live || dirty || W?.dirty) { guard(save)(); e.preventDefault(); } });
 
 // ---------- teleprompter ----------
 function drawScript() {
@@ -169,9 +179,9 @@ const pace = (took, plan) => took > plan * 1.15 + .2 ? 'long' : took < plan * .8
 const sceneNow = () => live.offset + now() - live.zero; // position in the video while recording
 let span = 1;
 function drawScale() {
-  if (!S) return; const plan = planLines(), done = live?.armed ? live.done : live ? [] : cutLines(), end = Math.max(0, ...done.filter(Boolean).map(d => d.end)), here = tab === 'edit' ? sel.line : P.start;
+  if (!S) return; const plan = planLines(), done = live?.armed ? live.done : live ? [] : cutLines(), end = Math.max(0, ...done.filter(Boolean).map(d => d.end)), here = tab === 'cut' ? sel.line : P.start;
   span = Math.max(S.duration, plan.at(-1).end + .3, end + .3); const pct = t => t / span * 100 + '%';
-  const block = (r, i, cls, text, title) => { const b = el('button', { className: cls, textContent: text, title, onclick: guard(async () => { if (live) return; if (tab === 'edit') { sel = { line: i, piece: 0 }; cursor = null; stopPlay(); await drawEdit(); $('row' + i).scrollIntoView({ block: 'nearest' }); } else setLine(i); }) }); b.style.left = pct(r.start); b.style.width = pct(r.end - r.start); return b; };
+  const block = (r, i, cls, text, title) => { const b = el('button', { className: cls, textContent: text, title, onclick: guard(async () => { if (live) return; if (tab === 'cut') { sel = { line: i, piece: 0 }; cursor = null; stopPlay(); await drawEdit(); $('row' + i).scrollIntoView({ block: 'nearest' }); } else setLine(i); }) }); b.style.left = pct(r.start); b.style.width = pct(r.end - r.start); return b; };
   const len = r => (r.end - r.start).toFixed(1) + ' s', limit = el('span', { className: 'end', title: 'End of the video' }); limit.style.left = pct(S.duration);
   $('plan').replaceChildren(...plan.map((r, i) => block(r, i, i === here ? 'now' : '', `${i + 1} · ${len(r)}`, `Line ${i + 1}: about ${len(r)}`)), ...(span > S.duration + .05 ? [limit] : []));
   $('actual').replaceChildren(...done.map((r, i) => r && block(r, i, pace(r.end - r.start, plan[i].end - plan[i].start), `${i + 1} · ${len(r)}`, `Line ${i + 1}: ${len(r)}, planned ${len(plan[i])}`)).filter(Boolean));
@@ -198,7 +208,7 @@ function playClip(t) { const v = $('clip'); if (S.clip && t < S.duration) { v.cu
 const PRE = 1; // seconds recorded before the first line, used as room sound
 const record = guard(async () => {
   if (record.busy || (live && !stop.busy)) return; if (!stream?.active) return toast('No microphone is open.', true);
-  record.busy = true;
+  record.busy = true; pauseJobs(true);
   try {
     if (stop.busy) { toast('Recording starts as soon as the last take is processed.'); await stop.busy.catch(() => { }); if (record.cancel) return; }
     stopPlay(); await audio(); await showTab('record'); document.body.classList.add('recording'); $('count').hidden = false; lastTake(null);
@@ -212,7 +222,7 @@ const record = guard(async () => {
     live.armed = true; live.since = now(); live.zero = live.since; live.done = []; live.offset = live.lineAt = line ? planLines()[line].start : 0; drawScale();
     if ($('playclip').checked) playClip(live.offset);
     $('rec').textContent = 'Stop'; $('redo').disabled = $('discard').disabled = false; $('discard').textContent = 'Discard take'; hint();
-  } finally { record.busy = record.cancel = false; $('count').hidden = true; if (!live) { document.body.classList.remove('recording'); } }
+  } finally { record.busy = record.cancel = false; $('count').hidden = true; if (!live) { document.body.classList.remove('recording'); pauseJobs(false); } }
 });
 const now = () => live.samples / RATE;
 function mark(t = now()) { if (t - live.since > .15) live.marks.push({ text: S.segments[live.line].text, start: live.since, end: t }); live.since = t; }
@@ -253,7 +263,7 @@ const stop = guard(async done => {
   stop.busy = finish(rec, done, tail); try { await stop.busy; } finally { stop.busy = null; }
 });
 async function finish(rec, done, tail) {
-  await new Promise(r => setTimeout(r, tail)); await rec.ear?.busy; const words = await listen(true); live = null;
+  await new Promise(r => setTimeout(r, tail)); await rec.ear?.busy; const words = await listen(true); live = null; pauseJobs(false);
   document.body.classList.remove('recording'); $('clip').pause(); drawScale(); drawPace(0); drawDelay(); $('rec').textContent = 'Record'; $('redo').disabled = $('discard').disabled = true; hint();
   const x = new Float32Array(rec.samples); let o = 0; for (const b of rec.blocks) { x.set(b, o); o += b.length; }
   if (rec.auto) rec.marks.at(-1).end = x.length / RATE; // the live end of the last word is an estimate, silence is trimmed below
@@ -273,7 +283,7 @@ async function finish(rec, done, tail) {
   if (done === 'discard') { P.cut = JSON.parse(before); await removeTake(take); setLine(rec.first); return; }
   setLine(Math.min(P.start, S.segments.length - 1)); hint();
   toast(marks.length ? `Take ${+file.slice(5, 8)} saved, ${marks.length} line${marks.length > 1 ? 's' : ''}.` + (samples.failed ? ' Clean up failed, using the original.' : '') : `Take ${+file.slice(5, 8)} saved, but no speech was found in it. Check the input level.`, !marks.length);
-  lastTake(take); await loadScenes(); if (done === true && P.cut.every(c => c.pieces.length)) { setLine(0); await showTab('edit'); }
+  lastTake(take); await loadScenes(); if (done === true && P.cut.every(c => c.pieces.length)) { setLine(0); await showTab('cut'); }
 }
 let last = null; // the take just recorded, can be deleted right here
 function lastTake(t) { last = t; if (live?.armed) return; $('discard').disabled = !t; $('discard').textContent = t ? `Delete take ${+t.file.slice(5, 8)}` : 'Discard take'; }
@@ -343,11 +353,11 @@ async function removeTake(t) {
   stopPlay(); const { id, course } = S, cut = JSON.stringify(P.cut), { deleted } = await api(url('take', id) + '/' + t.file, { method: 'DELETE' });
   steps = []; P.takes = P.takes.filter(x => x !== t); if (last === t) lastTake(null);
   P.cut.forEach((c, i) => { const had = c.pieces.length; c.pieces = c.pieces.filter(p => p.file !== t.file); if (had && !c.pieces.length) { c.manual = false; const v = versions(i).at(-1); if (v) c.pieces = [piece(v.file, v.m)]; } });
-  sel.piece = 0; dirty = true; await save(); await loadScenes(); if (tab === 'edit') await drawEdit();
+  sel.piece = 0; dirty = true; await save(); await loadScenes(); if (tab === 'cut') await drawEdit();
   toast(`Take ${+t.file.slice(5, 8)} deleted.`, false, ['Undo', guard(async () => {
     if (S.id !== id || S.course !== course) return toast('Open the scene of that take first.', true);
     await api(url('restore', id) + '/' + deleted, { method: 'POST' }); P.takes.push(t); P.takes.sort((a, b) => a.file < b.file ? -1 : 1); P.cut = JSON.parse(cut);
-    dirty = true; await save(); await loadScenes(); if (tab === 'edit') await drawEdit(); toast('Take is back.');
+    dirty = true; await save(); await loadScenes(); if (tab === 'cut') await drawEdit(); toast('Take is back.');
   })]);
 }
 async function removeVersion(p) { // one reading of one line; the rest of the take stays
@@ -413,7 +423,7 @@ function heardNow() {
 }
 const visible = h => h && view && (h.piece ? same(h.piece, view.p) : h.file === view.p.file) && h.t >= view.a && h.t <= view.b;
 function drawPlayhead() {
-  let h = playing && tab === 'edit' ? heardNow() : null;
+  let h = playing && tab === 'cut' ? heardNow() : null;
   if (h?.piece && playing.follow && h.piece !== P.cut[sel.line]?.pieces[sel.piece]) { // "Play cut": the waveform goes along
     const i = P.cut.findIndex(c => c.pieces.includes(h.piece));
     if (i >= 0) { sel = { line: i, piece: P.cut[i].pieces.indexOf(h.piece) }; cursor = null; guard(drawEdit)(); $('row' + i).scrollIntoView({ block: 'nearest' }); }
@@ -437,26 +447,27 @@ $('export').onclick = guard(async () => {
 
 // ---------- courses ----------
 const listens = () => features.listen === true && C.language === 'de'; // the speech model only knows German
-function empty() { document.body.classList.toggle('empty', !courses.length); $('empty').hidden = !!courses.length; }
+function empty() { document.body.classList.toggle('empty', !courses.length); $('empty').hidden = !!courses.length; for (const b of $('steps').children) b.disabled = !courses.length; }
 async function openCourse(id) {
   if (live || stop.busy) { $('course').value = C.id; return toast('Stop the recording first.', true); }
-  stopPlay(); await save(); C = courses.find(c => c.id === id); store('course', id);
-  $('course').replaceChildren(...courses.map(c => el('option', { value: c.id, textContent: c.title }))); $('course').value = id; document.title = C.title + ' · Recorder';
+  if (C && !await leaveWrite()) { $('course').value = C.id; return; } W = null;
+  stopPlay(); await save(); C = courses.find(c => c.id === id); store('course', id); outline = await api(`/api/${C.id}/outline`);
+  $('course').replaceChildren(...courses.map(c => el('option', { value: c.id, textContent: c.title }))); $('course').value = id; document.title = C.title + ' · Video Course Creator';
   for (const x of ['animation', 'script', 'lines']) $(x).lang = C.language;
   $('auto').disabled = !listens(); $('auto').checked = listens() && store('auto') !== '0'; $('autonote').hidden = listens();
   $('autonote').textContent = features.listen !== true ? 'Needs speech recognition. ' + features.listen : 'Only works for German. Press Space after each line.';
   await loadScenes(true);
 }
-function report(title, note, list) {
-  const d = $('report'); d.querySelector('h1').textContent = title; d.querySelector('p').textContent = note; d.querySelector('ul').replaceChildren(...list.map(t => el('li', { textContent: t })));
-  $('copyreport').onclick = guard(async () => { await navigator.clipboard.writeText(title + '\n' + list.map(t => '- ' + t).join('\n')); toast('Copied.'); }); d.showModal();
+function report(title, note, list, log) {
+  const d = $('report'); d.querySelector('h1').textContent = title; d.querySelector('p').textContent = note; d.querySelector('ul').replaceChildren(...list.map(t => el('li', { textContent: t }))); d.querySelector('pre').hidden = !log; d.querySelector('pre').textContent = log || '';
+  $('copyreport').onclick = guard(async () => { await navigator.clipboard.writeText(title + '\n' + list.map(t => '- ' + t).join('\n') + (log ? '\n\n' + log : '')); toast('Copied.'); }); d.showModal();
 }
 async function loadCourse(file) {
   if (live || stop.busy) return toast('Stop the recording first.', true);
   const send = q => api('/api/courses' + q, { method: 'POST', body: file }); let c;
   await save(); if (file.size > 5e7) toast('Loading …', false, ['Hide', () => {}]);
   try {
-    try { c = await send(''); } catch (e) { if (e.status !== 409 || !confirm(e.message + ' Replace its scripts and animations with this file? Your recordings stay.')) { if (e.status === 409) return; throw e; } c = await send('?update=1'); }
+    try { c = await send(''); } catch (e) { if (e.status !== 409 || !confirm(e.message + ' Replace its scripts and animations with this file? Your recordings and videos stay.')) { if (e.status === 409) return; throw e; } c = await send('?update=1'); }
   } catch (e) { if (e.body?.problems) return report('This file has problems', 'Nothing was changed. Give this list to the agent that wrote the file.', e.body.problems); throw e; }
   courses = await api('/api/courses'); dirty = false; empty(); await openCourse(c.id); toast(`“${c.title}” loaded.`);
   if (c.warnings.length) report('Loaded, with notes', 'You can record now. Give this list to the agent if you want it fixed.', c.warnings);
@@ -472,19 +483,28 @@ $('savefull').onclick = guard(async () => {
   try {
     const r = await api(`/api/${C.id}/full`, { method: 'POST' }); el('a', { href: `/api/${C.id}/full/${r.file}`, download: C.id + '-full.course' }).click();
     toast(`${Math.ceil(r.size / 1e6)} MB with ${r.count} recordings and videos. The download has started.`);
-  } catch (e) { throw e.status === 404 ? new Error('The recorder program is older than this page. Stop it with Ctrl+C and start it again.') : e; } finally { $('savefull').disabled = false; }
+  } catch (e) { throw e.status === 404 ? new Error('The program is older than this page. Close it and start it again.') : e; } finally { $('savefull').disabled = false; }
 });
-$('emptyload').onclick = () => $('file').click(); $('emptyguide').onclick = () => $('guide').click();
+$('emptynew').onclick = () => $('newcourse').click(); $('emptyload').onclick = () => $('file').click(); $('emptyguide').onclick = () => $('guide').click();
 $('example').onclick = guard(async () => loadCourse(await (await fetch('/example.course')).blob()));
 $('closereport').onclick = () => $('report').close();
 
 // ---------- controls ----------
-let tab = 'record';
-async function showTab(t) { if (live && t !== 'record') return; tab = t; if (t === 'record') stopPlay(); $('work').dataset.mode = t; for (const x of ['record', 'edit']) { $('tab-' + x).setAttribute('aria-selected', x === t); } if (t === 'edit') { drawEdit.at = null; await drawEdit(); } else if (S) setLine(P.start); }
-$('tab-record').onclick = guard(() => showTab('record')); $('tab-edit').onclick = guard(() => showTab('edit'));
+let tab = 'write';
+async function showTab(t) {
+  if (live && t !== 'record') return; if (tab === 'write' && t !== 'write' && !await leaveWrite()) return;
+  if (S?.stale && t !== 'write') { tab = t; return openScene(S.id); }
+  tab = t; store('tab', t); if (t !== 'cut') stopPlay(); if (t !== 'write') stopPreview(); $('work').dataset.mode = t;
+  document.querySelectorAll('[data-for]').forEach(e => e.hidden = !e.dataset.for.split(' ').includes(t));
+  for (const x of ['write', 'record', 'cut', 'render']) $('tab-' + x).setAttribute('aria-selected', x === t);
+  if (!S) return; if (t === 'record' && !stream && !showTab.mic) { showTab.mic = true; initMic(); }
+  if (t === 'cut') { drawEdit.at = null; await drawEdit(); } else if (t === 'record') setLine(P.start); else if (t === 'write') drawWrite(); else await drawMake();
+}
+$('tab-write').onclick = guard(() => showTab('write')); $('tab-render').onclick = guard(() => showTab('render'));
+$('tab-record').onclick = guard(() => showTab('record')); $('tab-cut').onclick = guard(() => showTab('cut'));
 $('rec').onclick = () => { $('rec').blur(); live || record.busy ? stop() : record(); }; $('redo').onclick = () => { $('redo').blur(); redo(); };
 $('discard').onclick = guard(async () => { $('discard').blur(); if (live) await stop('discard'); else if (last && !stop.busy) await removeTake(last); });
-$('episode').onchange = guard(async () => { if (live) { $('episode').value = S.episode; return; } drawScenes(); await openScene(scenes.find(s => s.episode === $('episode').value).id); });
+$('episode').onchange = guard(async () => { if (live) { $('episode').value = S.episode; return; } if (!await leaveWrite()) { $('episode').value = S.episode; return; } if (tab === 'render') { drawScenes(); return; } await openScene(scenes.find(s => s.episode === $('episode').value).id); });
 $('device').onchange = guard(async () => { if (live) return; const id = $('device').value; await openMic(id); store('device', id); });
 $('channel').value = store('channel') || '0'; $('channel').onchange = () => store('channel', $('channel').value);
 $('size').value = store('size') || 46; const size = () => { document.body.style.setProperty('--size', $('size').value + 'px'); store('size', $('size').value); }; $('size').oninput = size; size();
@@ -494,10 +514,12 @@ $('clean').value = store('clean') || 'full'; $('clean').onchange = guard(async (
 $('tone').checked = store('tone') !== '0'; $('tone').onchange = () => store('tone', $('tone').checked ? '1' : '0');
 navigator.mediaDevices?.addEventListener('devicechange', guard(async () => { if (live) return; const keep = $('device').value, all = await listDevices(); if (all.some(d => d.deviceId === keep)) $('device').value = keep; else await initMic(); }));
 addEventListener('keydown', e => {
-  if ($('report').open || !S) return;
+  if (document.querySelector('dialog[open]') || !S) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (tab === 'write') $('w-save').click(); return; }
+  if (tab === 'write' || tab === 'render') return;
   const running = live || record.busy; if (e.repeat && running) { if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault(); return; }
-  if (!running && /^(SELECT|INPUT|BUTTON|SUMMARY)$/.test(e.target.tagName)) return;
-  if (tab === 'edit') {
+  if (!running && /^(SELECT|INPUT|TEXTAREA|BUTTON|SUMMARY)$/.test(e.target.tagName)) return;
+  if (tab === 'cut') {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return guard(undo)(); }
     if (['Delete', 'Backspace'].includes(e.key) && picked()) { e.preventDefault(); return guard(cutPick)(); }
     if (e.key === 'Escape' && pick) { pick = null; drawBar(); return guard(drawWave)(); }
@@ -507,9 +529,10 @@ addEventListener('keydown', e => {
 });
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (ctx?.state === 'suspended') ctx.resume(); }, true);
 // Space belongs to the prompter: controls used with the mouse give the focus back (keyboard users keep it).
-addEventListener('click', e => { if (e.detail > 0) e.target.closest('button, summary, input')?.blur(); });
-addEventListener('change', e => e.target.blur());
-addEventListener('resize', () => tab === 'edit' && drawWave());
+const keysOn = () => tab === 'record' || tab === 'cut';
+addEventListener('click', e => { if (e.detail > 0 && keysOn() && !e.target.closest('dialog')) e.target.closest('button, summary, input')?.blur(); });
+addEventListener('change', e => { if (keysOn() && !e.target.closest('dialog')) e.target.blur(); });
+addEventListener('resize', () => tab === 'cut' && drawWave());
 (function frame() {
   drawMeters(); if (!S) return requestAnimationFrame(frame);
   drawPlayhead(); drawScaleHead();
@@ -521,6 +544,6 @@ addEventListener('resize', () => tab === 'edit' && drawWave());
   requestAnimationFrame(frame);
 })();
 guard(async () => {
-  features = await api('/api/features');
+  features = await api('/api/features'); tab = ['record', 'cut', 'render'].includes(store('tab')) ? store('tab') : 'write'; document.querySelectorAll('[data-for]').forEach(e => e.hidden = true);
   if (features.clean !== true) { $('clean').value = 'off'; $('clean').disabled = true; $('clean').parentElement.title = features.clean; }
-  courses = await api('/api/courses'); empty(); if (courses.length) await openCourse((courses.find(c => c.id === store('course')) || courses[0]).id); await initMic(); })();
+  courses = await api('/api/courses'); empty(); if (courses.length) await openCourse((courses.find(c => c.id === store('course')) || courses[0]).id); poll(); })();

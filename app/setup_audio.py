@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Install the optional offline helpers of the recorder into the project (.venv and .tools, both git-ignored)."""
+"""Install the optional offline helpers of the app into the project (.venv and .tools, both git-ignored)."""
 import hashlib, io, os, platform, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]; sys.path.append(str(ROOT))
 import audio
-ROOT=Path(__file__).resolve().parents[2]
 MODEL_URL='https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip'; MODEL_MD5='4f21f92c0897b48287ef8839420608eb'  # published checksum
 FILTER_URL='https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-'
 FILES={('Windows','AMD64'):'x86_64-pc-windows-msvc.exe',('Darwin','arm64'):'aarch64-apple-darwin',('Darwin','x86_64'):'x86_64-apple-darwin',('Linux','x86_64'):'x86_64-unknown-linux-musl'}
@@ -26,5 +26,5 @@ def main():
         data=fetch(FILTER_URL+name)
         if name.endswith('.exe') and hashlib.sha256(data).hexdigest()!=WINDOWS_SHA256: sys.exit('Noise filter: wrong checksum')
         audio.FILTER.parent.mkdir(parents=True,exist_ok=True); audio.FILTER.write_bytes(data); os.chmod(audio.FILTER,0o755)
-    print('Ready. Restart the recorder.')
+    print('Ready. Restart the app.')
 if __name__=='__main__': main()

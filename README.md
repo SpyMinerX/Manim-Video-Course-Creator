@@ -2,96 +2,116 @@
 
 Turn a script into narrated, animated lecture videos. Based on [Manim Community](https://www.manim.community/).
 
-1. **Write:** an AI agent turns your script into one `.course` file ([guide for the agent](COURSE_FORMAT.md)).
-2. **Record:** a browser recorder with teleprompter, takes, cutting and noise removal.
-3. **Render:** Manim draws the animations, FFmpeg adds voice and music.
+One app, four steps:
 
-No animation code is needed: there are 11 ready-made visuals (steps, cards, flow, formula, derivation, plot, table, diagram, quiz, title, teaser). Own Manim animations are possible.
+1. **Write** the script and choose the animations, with a preview of every scene.
+2. **Record** the voice-over with a teleprompter.
+3. **Cut** the takes: best take per line, trimming, noise removal.
+4. **Render** the finished videos.
 
-## Setup
+No animation code is needed: there are 11 ready-made animations (points, cards, flow chart, formula, calculation, graph, table, diagram, quiz, title, end screen). Own Manim animations in Python are possible.
 
-You need Python 3.11 or 3.12, FFmpeg (with `ffprobe`) and LaTeX with `dvisvgm`.
+## Install
 
-Windows:
+Download the latest version from **[Releases](../../releases/latest)**. Python, Manim, FFmpeg and LaTeX are included.
 
-```powershell
-py -3.12 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-python tools\recorder\setup_audio.py     # once: speech recognition and noise filter, both offline
-```
+- **Windows:** run `VideoCourseCreator-…-Windows-Setup.exe`. No administrator needed. The program is not signed, so Windows may warn: *More info → Run anyway*.
+- **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is not notarised, so allow it once under *System Settings → Privacy & Security → Open Anyway*.
 
-macOS and Linux: [install the Manim dependencies](https://docs.manim.community/en/stable/installation.html), then the same with `python3 -m venv .venv` and `.venv/bin/python`.
+The app opens as a window of Chrome or Edge, or in your default browser if neither is installed. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
 
-`render.py` finds `.venv` and a portable TinyTeX in `.tools/TinyTeX` by itself. TinyTeX also needs: `tlmgr install standalone preview doublestroke setspace rsfs relsize ragged2e fundus-calligra microtype wasysym physics dvisvgm jknapltx wasy babel-english babel-german mathastext cbfonts-fd xcolor everysel`.
+## Writing
 
-Without a local Manim, `render` uses Docker (`manimcommunity/manim:v0.19.0`), which is the default. Add `--backend local` for the local installation.
+- **New …** creates a course; **Try the example** shows a finished one. Chapters, episodes, scenes and course settings are all in the window.
+- *Length follows the text* sets the duration of a scene from its text and your reading speed.
+- *Appears: with line 2* shows a part of the picture when that line is spoken.
+- **Preview picture** shows the end of the scene, **Preview video** the whole scene. Both work before saving.
+- *Own animation (Python)* opens the Manim code of a scene. A course file from someone else that contains code asks once before it is run.
+- The symbols in the scene list show voice-over and video: outline = missing, green = done, yellow = the scene changed since. Changing a scene never deletes a recording, not even deleting the scene.
+- Alternatively an AI agent can turn an existing script into a course file: **More → Copy guide for an AI agent** ([guide](COURSE_FORMAT.md)).
 
-## Quick start
+## Rendering
 
-```sh
-python tools/recorder/server.py          # opens http://127.0.0.1:8790 (Chrome or Edge)
-```
-
-Click **Try the example**, or **Load course …** for your own file. **Copy agent guide** gives you the text to paste into an AI agent together with your script. If a file has mistakes, you get a list to hand back to the agent.
-
-Then render the videos:
-
-```sh
-python render.py --course pendulum render all --quality final --backend local --jobs 8
-python render.py --course pendulum assemble all --quality final --voice-lufs -16
-```
-
-The result is `courses/pendulum/renders/final/01/01_complete.mp4`, plus a CSV with scene times.
+- **Make video** renders what is missing or outdated and puts the episode together with voice-over and music. You can go on writing meanwhile. Rendering pauses while you record.
+- *Draft* is quick, *Final* is 1080p. The videos are in `courses/<id>/renders/<quality>/<episode>/`, with a CSV of all scene times; **Show file** opens the folder.
+- If a scene fails, the reason is shown and the other scenes are finished.
 
 ## Recording
 
 - Choose the microphone and channel. A two-channel interface such as a Focusrite appears as one device; "Input 1" and "Input 2" are its sockets. Recorded is 48 kHz, 24 bit, mono.
 - **Space** starts after a countdown and goes to the next line, **↑** repeats a line, **Esc** stops. In German courses the teleprompter moves on by itself when a line has been read.
 - The time scale shows how long each line should take (Plan) and how long yours took (green as planned, blue faster, pink slower).
-- **Cut takes:** choose the best take per line, trim edges, select an "um" in the waveform and press Delete, change pauses. Ctrl+Z undoes.
+- **Cut:** choose the best take per line, trim edges, select an "um" in the waveform and press Delete, change pauses. Ctrl+Z undoes.
 - **Clean up** removes background noise, and in German courses also single key clicks. The original recording is kept.
-- **Save voice-over** writes the file that `assemble` uses. Recordings made elsewhere work too: put them at `courses/<id>/videos/…/voiceover/<scene id>.wav` (or FLAC, M4A, MP3).
+- **Save voice-over** writes the file that is used for the video. Recordings made elsewhere work too: put them at `courses/<id>/videos/…/voiceover/<scene id>.wav` (or FLAC, M4A, MP3).
 - Deleted takes are kept in the folder `deleted` next to the takes.
 
 ## Course files
 
 | File | Contains | Made with |
 |---|---|---|
-| `.course`, text only | scripts, animations, music | an agent, `render.py export`, or the recorder |
-| `.course`, full | the same plus voice-overs, takes and videos (a renamed ZIP) | `render.py export --full`, or the recorder |
+| `.course`, text only | scripts, animations, music | **More → Save as file**, `render.py export`, or an agent |
+| `.course`, full | the same plus voice-overs, takes and videos (a renamed ZIP) | **More → Save with recordings and videos**, or `render.py export --full` |
 
 - Loaded courses live in `courses/<id>/`. This folder is not part of the repository. The folder is the working copy, a `.course` file is a snapshot.
 - Loading a newer version keeps all recordings and saves the old scripts in `backups/`. Existing recordings and videos are never overwritten.
 - Deleted takes and temporary files are not exported.
-- Loading runs no code, but **rendering runs the Python code in the file**. Only render files you trust.
+- Loading runs no code, but **previewing and rendering run the Python code in the file**. The app asks once per file; only agree for files you trust.
 
-## Commands
+## Run from source
+
+You need Python 3.11 or 3.12, FFmpeg and LaTeX with `dvisvgm`.
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+python app\setup_audio.py      # once: speech recognition and noise filter, both offline
+python main.py                 # opens http://127.0.0.1:8790; --window opens it as a window
+```
+
+macOS and Linux: [install the Manim dependencies](https://docs.manim.community/en/stable/installation.html), then the same with `python3 -m venv .venv` and `.venv/bin/python`. A portable TinyTeX in `.tools/TinyTeX` is found automatically; it also needs the packages in [packaging/tex-packages.txt](packaging/tex-packages.txt). From source, courses are in `courses/` in this folder; the variable `COURSE_HOME` chooses another place.
+
+### Command line
+
+Everything also works without the window:
 
 ```sh
 python render.py import FILE.course [--update]     # load a course, or replace the scripts of a loaded one
 python render.py courses                           # loaded courses
 python render.py list | check                      # scenes | validate
 python render.py render TARGET                     # all, chapter1, 01 (episode) or 01_02 (scene)
-python render.py assemble TARGET
+python render.py assemble TARGET --voice-lufs -16
 python render.py export [FILE] [--full]
 ```
 
 - Put `--course ID` before the command if more than one course is loaded.
-- `--quality preview|medium|final` (final is 1080p). `--force` renders existing scenes again, needed after a script or animation changed.
-- `--jobs N` renders N scenes at once. This helps most, because Manim draws on the CPU. Logs: `courses/<id>/.work/<quality>/<scene>/render.log`.
-- `assemble --encoder nvenc` encodes on an NVIDIA card. FFmpeg 9 needs driver 610 or newer; with older drivers the FFmpeg from `imageio-ffmpeg` is used.
-- `--renderer opengl` draws on the GPU but loses some labels. For experiments only.
+- `--quality preview|medium|final`. Only changed scenes are rendered; `--force` renders all. Logs: `courses/<id>/.work/<quality>/<scene>.log`.
+- `assemble --encoder nvenc` encodes on an NVIDIA card. The app uses it by itself if it works.
+- `render --backend docker` uses the image `manimcommunity/manim:v0.19.0` instead of a local Manim.
+
+### Build the app
+
+```sh
+python -m pip install -r packaging/requirements.txt
+python packaging/build.py --version 1.0.0          # also tests the result; Windows needs Inno Setup
+```
+
+GitHub Actions does the same for Windows and both kinds of Mac ([build.yml](.github/workflows/build.yml)): a tag such as `v1.2.0` publishes a release, a manual run only builds.
 
 ## Project layout
 
 ```text
-render.py              command line: import, check, render, assemble, export
+main.py                starts the app
+app/                   the page (HTML, JavaScript) and its local server, sound processing
+edit.py                changes made in the editor
+jobs.py                render queue and previews
+render.py              rendering, assembling, command line
 course.py              .course format: reading, checking, writing
+paths.py               where program files, tools and courses are
+engine/                Manim: colours and helpers, timing, built-in animations
+packaging/             app build, installer, smoke test
 COURSE_FORMAT.md       guide for AI agents
 DESIGN.md              look and timing of all videos
-engine/                Manim: colours and helpers, timing, built-in visuals
-tools/recorder/        recorder (browser page and local server)
-examples/              example course
-tests/                 python -m unittest discover tests
+examples/, tests/      example course, python -m unittest discover tests
 courses/<id>/          loaded courses (not in the repository)
 ```

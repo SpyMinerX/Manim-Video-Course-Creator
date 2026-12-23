@@ -6,3 +6,7 @@ __pycache__/
 # loaded courses with recordings and renders
 courses/
 *-full.course
+# made by packaging/build.py
+build/
+dist/
+packaging/icon.ic*

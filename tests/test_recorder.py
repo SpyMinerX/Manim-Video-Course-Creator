@@ -1,7 +1,7 @@
 import array, http.client, json, math, random, shutil, subprocess, sys, tempfile, threading, unittest, wave
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(ROOT),str(ROOT/'tools/recorder')]
+sys.path[:0]=[str(ROOT),str(ROOT/'app')]
 import audio, course, render, server
 
 WAV=b'RIFF\x24\x00\x00\x00WAVEfmt '+b'\0'*28
@@ -109,5 +109,5 @@ const o=DSP.cutOut([{file:'t',start:1,end:3},{file:'t',start:4,end:5}],2,2.4); a
 a.deepEqual(DSP.cutOut(o,.5,2.98),[{file:'t',start:4,end:5}]); a.deepEqual(DSP.cutOut(o,2.8,4.5),[{file:'t',start:1,end:2},{file:'t',start:2.4,end:2.8},{file:'t',start:4.5,end:5}]);
 const w=new DataView(DSP.encodeWav(new Float32Array([0,1,-1]))); a.equal(w.byteLength,53); a.equal(w.getUint8(49)<<16|w.getUint8(48)<<8|w.getUint8(47),8388607);
 """
-        r=subprocess.run(['node','-e',js,str(ROOT/'tools/recorder/dsp.js')],capture_output=True,text=True); self.assertEqual(r.returncode,0,r.stderr)
+        r=subprocess.run(['node','-e',js,str(ROOT/'app/dsp.js')],capture_output=True,text=True); self.assertEqual(r.returncode,0,r.stderr)
 if __name__=='__main__': unittest.main()
