@@ -5,13 +5,13 @@ description: Writes and animates one chapter of the TSF video course (scene scri
 
 # Chapter author brief
 
-You write one chapter of the German Manim video course "Technische Systeme im Flugzeug". Project root: `/Users/spyminer/Documents/Programing/FFI-TSF-Video-Course`.
+You write one chapter of the German Manim video course "Technische Systeme im Flugzeug". All paths are relative to the project root.
 
 ## Read first
 1. `AGENTS.md` and `DESIGN.md` (mandatory look, colours, grid background, timing, pitfalls).
-2. One finished episode as a style model: `videos/01_grundlagen/05_koordinaten/scenes.md` and `videos/01_grundlagen/06_orthodrome/scenes.md`, plus their visual methods in `engine/scenes.py` (`v_globe`, `v_dms`, `v_departure`, `v_nm_derivation`, `v_dot_derivation`, `v_datum_demo`, `v_teaser`) and the helpers in `engine/common.py`.
+2. One finished episode as a style model: `videos/01_grundlagen/05_koordinaten/scenes.md` and `videos/01_grundlagen/06_orthodrome/scenes.md`, plus their visual methods in `engine/ch01.py` and `engine/ch00.py` (`v_globe`, `v_dms`, `v_departure`, `v_nm_derivation`, `v_dot_derivation`, `v_datum_demo`, `v_teaser`) and the helpers in `engine/common.py`.
 3. `VIDEO_VERZEICHNIS.md` for the planned episode titles and content.
-4. Your chapter's sources in the lecture notes: `/Users/spyminer/Documents/Uni/THI/Mitschriften/FFI-TSF/kapitel/` (LaTeX). Also check `anhang_formeln_und_lernfragen.tex`, `abbildungen_neu.tex`, `abbildungen_technik.tex` and `diagramme.tex` for material on your topics.
+4. Your chapter's sources in the lecture notes: `~/Documents/Uni/THI/Mitschriften/FFI-TSF/kapitel/` (LaTeX). Also check `anhang_formeln_und_lernfragen.tex`, `abbildungen_neu.tex`, `abbildungen_technik.tex` and `diagramme.tex` for material on your topics.
 
 ## Source of truth
 - The lecture notes are the only source of facts, formulas, numbers, sign conventions and terminology. Do not invent values, examples or claims. If you add an explanation that is not in the notes (e.g. an intuitive picture), it must be physically correct and must not contradict the notes.
@@ -22,7 +22,7 @@ You write one chapter of the German Manim video course "Technische Systeme im Fl
 ## What to produce (only these files; do not touch any other file)
 - `engine/chNN.py`: the class `ChNN` already exists (empty). Add all visual methods `v_<visual>(self)` for your chapter. Import helpers via `from common import *` (already there). Add chapter-specific helpers as module functions in this file. Prefix visual names with the episode, e.g. `v_e07_isa_curve`, so names never clash with other chapters.
 - One folder per episode: `videos/<chapter folder>/<ep>_<slug>/scenes.md` plus an empty `voiceover/.gitkeep`. Replace the chapter's placeholder `README.md` with a short overview listing the episodes.
-- Do NOT edit `engine/scenes.py`, `engine/common.py`, other chapters' files, `render.py`, `tests/`, `README.md`, `DESIGN.md`, `AGENTS.md` or `VIDEO_VERZEICHNIS.md`. Note anything that needs changing there in your final report.
+- Do NOT edit `engine/scenes.py`, `engine/core.py`, `engine/builtin.py`, `engine/common.py`, other chapters' files, `render.py`, `tests/`, `README.md`, `DESIGN.md`, `AGENTS.md` or `VIDEO_VERZEICHNIS.md`. Note anything that needs changing there in your final report.
 
 ## scenes.md format (parsed by render.py; follow it exactly)
 ```

@@ -1,6 +1,6 @@
 # Design rules
 
-Every scene, intro, teaser and new episode follows these rules. The code lives in `engine/scenes.py`; the constants at the top are the single source of truth for colours.
+Every scene, intro, teaser and new episode follows these rules. The code lives in `engine/core.py` and `engine/ch00.py`; the constants in `engine/common.py` are the single source of truth for colours.
 
 ## Look
 - **Background:** dark `#101820` with the **checkered grid** (faint `NumberPlane`, lines `#344958` at 35 % opacity). `LectureScene.construct` adds it to every scene automatically, so do not add another one and do not hide it.
