@@ -255,11 +255,12 @@ def use_venv():
 def open_window(url):
     """Edge or Chrome as a window of its own with its own settings, else a tab in the default browser."""
     if paths.WINDOWS: places=[Path(os.environ.get(v,'C:/'))/p for p in ('Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe') for v in ('ProgramFiles','ProgramFiles(x86)','LocalAppData')]
-    elif sys.platform=='darwin': places=[Path(r)/f'Applications/{n}.app/Contents/MacOS/{n}' for r in ('/',Path.home()) for n in ('Google Chrome','Microsoft Edge','Chromium')]
+    elif sys.platform=='darwin': places=[Path(r)/f'Applications/{n}.app' for r in ('/',Path.home()) for n in ('Google Chrome','Microsoft Edge','Chromium')]
     else: places=[Path(p) for n in ('google-chrome','chromium','microsoft-edge') if (p:=shutil.which(n))]
     for p in places:
-        if p.is_file():
-            try: subprocess.Popen([str(p),f'--app={url}',f'--user-data-dir={paths.ROOT/".cache/window"}','--no-first-run','--no-default-browser-check','--window-size=1500,940'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); return
+        if p.exists():
+            start=['open','-na',str(p),'--args'] if sys.platform=='darwin' else [str(p)]  # started by macOS itself, so that the browser asks for the microphone in its own name
+            try: subprocess.Popen([*start,f'--app={url}',f'--user-data-dir={paths.ROOT/".cache/window"}','--no-first-run','--no-default-browser-check','--window-size=1500,940'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); return
             except OSError: pass
     webbrowser.open(url)
 

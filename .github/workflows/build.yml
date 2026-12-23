@@ -4,6 +4,12 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      only:
+        description: Build only one system
+        type: choice
+        options: [all, windows-latest, macos-15, macos-15-intel]
+        default: all
 permissions:
   contents: read
 jobs:
@@ -11,11 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {name: Windows, os: windows-latest}
-          - {name: macOS Apple Silicon, os: macos-15}
-          - {name: macOS Intel, os: macos-15-intel}
-    name: ${{ matrix.name }}
+        os: ${{ fromJSON((inputs.only || 'all') == 'all' && '["windows-latest","macos-15","macos-15-intel"]' || format('["{0}"]', inputs.only)) }}
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -29,7 +32,7 @@ jobs:
           cache-dependency-path: '**/requirements.txt'
       - name: Libraries for macOS
         if: runner.os == 'macOS'
-        run: brew install cairo pango pkgconf ffmpeg
+        run: brew install cairo pkgconf
       - run: python -m pip install -r packaging/requirements.txt
       - name: Tests
         if: runner.os == 'macOS'
@@ -40,7 +43,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.name }}
+          name: ${{ matrix.os }}
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 1 || 7 }}
           path: |
             dist/*.exe
             dist/*.dmg

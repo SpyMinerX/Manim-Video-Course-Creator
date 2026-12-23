@@ -14,4 +14,4 @@ def exe(name,console): return EXE(pyz,a.scripts,[],exclude_binaries=True,name=na
 programs=[exe(NAME,False)]+([exe('worker',True)] if sys.platform=='win32' else [])
 folder=COLLECT(*programs,a.binaries,a.datas,name=NAME,upx=False)
 if sys.platform=='darwin':
-    BUNDLE(folder,name=NAME+'.app',icon=icon,bundle_identifier='dev.spyminer.video-course-creator',version=VERSION,info_plist={'NSHighResolutionCapable':True,'LSMinimumSystemVersion':'15.0','LSUIElement':True})
+    BUNDLE(folder,name=NAME+'.app',icon=icon,bundle_identifier='dev.spyminer.video-course-creator',version=VERSION,info_plist={'NSHighResolutionCapable':True,'LSMinimumSystemVersion':'15.0','LSUIElement':True,'NSMicrophoneUsageDescription':'Needed to record your voice-over.'})

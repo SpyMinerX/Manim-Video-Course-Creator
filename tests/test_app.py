@@ -80,6 +80,13 @@ class AppTest(unittest.TestCase):
             with self.assertRaises(render.Cancelled): render.run([sys.executable,'-c','import time;time.sleep(30)'])
             self.assertLess(time.time()-t,8)
         finally: render.CONTROL.now=None
+    @unittest.skipUnless(sys.platform=='win32','Windows only')
+    def test_short_windows_names_are_expanded_for_latex(self):
+        import ctypes; long=self.c.base/'a rather long folder name'; long.mkdir(); b=ctypes.create_unicode_buffer(1000); ctypes.windll.kernel32.GetShortPathNameW(str(long),b,1000)
+        if '~' not in Path(b.value).name: self.skipTest('no short names on this drive')
+        with mock.patch.object(render,'run') as run:
+            with self.assertRaises(RuntimeError): render.manim({},'preview',Path(b.value),'x',self.c.base/'log.txt')
+        self.assertNotIn('~',' '.join(run.call_args[0][0]))
     def test_unknown_code_is_not_trusted(self):
         self.assertTrue(edit.trusted(self.c)); (self.c.visuals/'extra.py').write_text('x=1'); self.assertFalse(edit.trusted(self.c)); edit.trust(self.c); self.assertTrue(edit.trusted(self.c))
 if __name__=='__main__': unittest.main()

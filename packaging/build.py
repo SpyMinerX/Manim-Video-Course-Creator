@@ -22,7 +22,9 @@ def tex():
             with tarfile.open(file) as f: f.extractall(t/'out',filter='tar')
         TOOLS.mkdir(exist_ok=True); shutil.move(next(p for p in (t/'out').iterdir() if 'TinyTeX' in p.name),TOOLS/'TinyTeX')
     packages=(ROOT/'packaging/tex-packages.txt').read_text().split(); bin_=TOOLS/'TinyTeX/bin'/('windows' if WINDOWS else 'universal-darwin'); env=os.environ|{'PATH':f'{bin_}{os.pathsep}{os.environ["PATH"]}'}
-    run(bin_/('tlmgr.bat' if WINDOWS else 'tlmgr'),'install',*packages,env=env)
+    tlmgr=bin_/('tlmgr.bat' if WINDOWS else 'tlmgr'); run(tlmgr,'update','--self',env=env); run(tlmgr,'install',*packages,env=env)
+    installed=subprocess.run([str(tlmgr),'info','--only-installed','--data','name'],env=env,capture_output=True,text=True,check=True).stdout.split()  # tlmgr.bat reports no errors
+    if missing:=set(packages)-set(installed): shutil.rmtree(TOOLS/'TinyTeX'); sys.exit(f'TinyTeX packages were not installed: {missing}')
 
 def icon():
     from PIL import Image, ImageDraw
