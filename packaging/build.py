@@ -3,7 +3,7 @@
 
 Needs packaging/requirements.txt. Fetches TinyTeX, the speech model and the noise filter into .tools/ if they are missing,
 runs PyInstaller, tests the result and writes the installer (Windows, needs Inno Setup) or disk image (macOS) to dist/."""
-import argparse, hashlib, json, lzma, os, platform, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import argparse, hashlib, json, lzma, os, platform, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; TOOLS=ROOT/'.tools'; DIST=ROOT/'dist'; NAME='Video Course Creator'; WINDOWS=os.name=='nt'; MAC=sys.platform=='darwin'
 def run(*cmd,**kw): print('+',*map(str,cmd),flush=True); return subprocess.run([str(c) for c in cmd],check=True,**kw)
@@ -54,5 +54,10 @@ def main():
         run(iscc,'/Qp',f'/DVersion={version}',ROOT/'packaging/installer.iss')
     if MAC:
         stage=ROOT/'build/dmg'; shutil.rmtree(stage,ignore_errors=True); stage.mkdir(parents=True); shutil.move(app,stage/app.name); (stage/'Applications').symlink_to('/Applications')
-        chip='AppleSilicon' if platform.machine()=='arm64' else 'Intel'; run('hdiutil','create','-volname',NAME,'-srcfolder',stage,'-ov','-format','UDZO',DIST/f'VideoCourseCreator-{version}-macOS-{chip}.dmg')
+        chip='AppleSilicon' if platform.machine()=='arm64' else 'Intel'
+        for i in range(8):  # macOS sometimes still scans the new files: "Resource busy"
+            try: run('hdiutil','create','-volname',NAME,'-srcfolder',stage,'-ov','-format','UDZO',DIST/f'VideoCourseCreator-{version}-macOS-{chip}.dmg'); break
+            except subprocess.CalledProcessError:
+                if i==7: raise
+                time.sleep(10)
 if __name__=='__main__': main()
