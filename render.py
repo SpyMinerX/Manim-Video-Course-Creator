@@ -181,7 +181,7 @@ def manim_error(log):
 
 def manim(settings,q,work,name,log,still=False,backend='local'):
     """Run Manim for one scene. settings: COURSE_* values. Returns the finished file."""
-    if '~' in str(work): work=Path(work).resolve()  # short Windows names such as RUNNER~1: LaTeX cannot read a path with ~
+    work=paths.long(work)
     flags=['render',*(['-ql','-s'] if still else [QUALITY[q]]),'--disable_caching']
     if backend=='local': cmd=[*paths.python(),'--manim',*flags,'--media_dir',str(work),'-o',name,str(ENGINE),'LectureScene']; env=paths.tool_env()|settings
     else:

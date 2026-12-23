@@ -37,7 +37,7 @@ def check_libraries(app):
     for p in app.rglob('*'):
         if p.is_symlink() or not p.is_file() or 'TinyTeX' in p.parts or not (p.suffix in ('.dylib','.so') or os.access(p,os.X_OK)): continue
         out=subprocess.run(['otool','-L',str(p)],capture_output=True,text=True,errors='replace').stdout.splitlines()[1:]
-        bad+=[f'{p.name}: {l.strip()}' for l in out if '/opt/homebrew' in l or '/usr/local' in l]
+        bad+=[f'{p.name}: {l.strip()}' for l in out if any(d in l for d in ('/opt/homebrew','/usr/local','/Users/'))]
     if bad: sys.exit('Libraries outside the app:\n'+'\n'.join(bad))
 
 def main():

@@ -11,6 +11,10 @@ _exe=Path(sys.executable).resolve().parent
 TOOLS=HERE/'.tools' if not FROZEN else _exe.parent/'Resources/bundled' if sys.platform=='darwin' else _exe/'bundled'  # TinyTeX, vosk, deepfilter
 QUIET={'creationflags':subprocess.CREATE_NO_WINDOW} if WINDOWS else {}  # no console windows popping up
 
+def long(p):
+    """The path without short Windows names such as RUNNER~1: LaTeX cannot read a path with ~."""
+    return Path(p).resolve() if WINDOWS and '~' in str(p) else Path(p)
+
 def program(name):
     """ffmpeg (or ffprobe) to use: the bundled one in the packaged app, else the one on PATH, else that of imageio-ffmpeg."""
     found=shutil.which(name)

@@ -17,7 +17,7 @@ HERE=paths.HERE/'app'
 STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
 MAX_BODY=512*1024*1024
 LOCK=threading.Lock()
-TEMP=Path(tempfile.mkdtemp(prefix='recorder-')); atexit.register(shutil.rmtree,TEMP,True)  # full .course files on their way in and out
+TEMP=paths.long(tempfile.mkdtemp(prefix='recorder-')); atexit.register(shutil.rmtree,TEMP,True)  # full .course files on their way in and out
 SEEN=[time.time(),False]  # last sign of life of the page, page closed
 LISTENING={}  # the running recording: {session id: audio.Listener}
 

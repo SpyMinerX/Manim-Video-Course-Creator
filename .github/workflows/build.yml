@@ -30,9 +30,18 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: '**/requirements.txt'
-      - name: Libraries for macOS
-        if: runner.os == 'macOS'
+      - name: Cairo for Apple Silicon
+        if: matrix.os == 'macos-15'
         run: brew install cairo pkgconf
+      - name: Cairo for Intel  # Homebrew has no finished packages for Intel any more, conda-forge has
+        if: matrix.os == 'macos-15-intel'
+        run: |
+          mkdir -p "$RUNNER_TEMP/mamba"
+          curl -fsSL https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj -C "$RUNNER_TEMP/mamba" bin/micromamba
+          "$RUNNER_TEMP/mamba/bin/micromamba" create -y -q -r "$RUNNER_TEMP/mamba" -p "$RUNNER_TEMP/cairo" -c conda-forge --override-channels cairo pkg-config
+          echo "PKG_CONFIG=$RUNNER_TEMP/cairo/bin/pkg-config" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/cairo/lib/pkgconfig:$RUNNER_TEMP/cairo/share/pkgconfig" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-Wl,-rpath,$RUNNER_TEMP/cairo/lib" >> "$GITHUB_ENV"
       - run: python -m pip install -r packaging/requirements.txt
       - name: Tests
         if: runner.os == 'macOS'
