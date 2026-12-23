@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Recorder</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <label>Microphone <select id="device"></select></label>
+  <label>Channel <select id="channel"><option value="0">Input 1</option><option value="1">Input 2</option><option value="mix">Both, mixed</option></select></label>
+  <div id="meters" aria-label="Input level">
+    <div class="meter"><span>1</span><i><b></b></i><output>–</output></div>
+    <div class="meter"><span>2</span><i><b></b></i><output>–</output></div>
+  </div>
+  <p id="micnote" role="status"></p>
+</header>
+<nav>
+  <label>Course <select id="course"></select></label>
+  <div id="coursetools"><button id="load">Load course …</button><button id="more" aria-expanded="false" aria-controls="coursemenu">More</button></div>
+  <div id="coursemenu" hidden><button id="guide">Copy agent guide</button><p class="muted">Paste the guide into an AI agent together with your script. It writes a .course file for you.</p><button id="savecourse">Save course, text only</button><button id="savefull">Save with recordings and videos</button><p class="muted">Text only is small, for agents and sharing. The other one contains everything and can be large.</p></div>
+  <input type="file" id="file" accept=".course,.json" hidden>
+  <label>Episode <select id="episode"></select></label>
+  <ul id="scenes"></ul>
+</nav>
+<main>
+  <div id="head"><div><h1 id="title"></h1><p id="meta"></p></div>
+    <div id="legend"><span style="--c:var(--green)">as planned</span><span style="--c:var(--x)">faster</span><span style="--c:var(--z)">slower</span></div>
+    <div class="tabs" role="tablist"><button id="tab-record" role="tab">Record</button><button id="tab-edit" role="tab">Cut takes</button></div></div>
+  <div id="work" data-mode="record">
+    <div id="stage">
+      <div id="screen"><video id="clip" muted playsinline hidden></video><p id="noclip" class="muted" hidden></p></div>
+      <ul id="takes" class="edit" aria-label="Takes"></ul>
+    </div>
+    <div id="side" class="record">
+      <div><h2>On screen</h2><p id="animation"></p></div>
+      <div id="options">
+        <label class="check"><input type="checkbox" id="auto"> Go to the next line when I have read it</label>
+        <p id="autonote" class="muted" hidden></p>
+        <label class="check" id="cliplabel"><input type="checkbox" id="playclip" checked> Play the video while recording</label>
+        <label class="check"><input type="checkbox" id="mirror"> Mirror text</label>
+        <label>Text size <input type="range" id="size" min="24" max="84"></label>
+      </div>
+    </div>
+    <div id="lines" class="edit"></div>
+    <div id="scale" aria-label="Time scale"><span class="lane">Plan</span><div id="plan"></div><span class="lane" id="actualname">Cut</span><div id="actual"></div><span></span><div id="ruler"></div><div id="scalehead" hidden></div></div>
+    <div id="prompter" class="record"><div id="script"></div><div id="count" hidden></div></div>
+    <div id="editor" class="edit">
+      <div id="editbar"></div>
+      <div id="wavebox"><canvas id="wave"></canvas><div id="playhead" hidden></div></div>
+      <p class="muted">Drag across an “ähm” and press <kbd>Delete</kbd>. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes. Drag the yellow edges to trim. <kbd>Space</kbd> plays and stops.</p>
+    </div>
+    <footer class="record">
+      <button id="rec" class="primary">Record</button>
+      <button id="redo" disabled>Redo line</button>
+      <button id="discard" disabled>Discard take</button>
+      <div id="time"><span id="elapsed">0:00.0</span> / <span id="target"></span></div>
+      <strong id="pace"></strong>
+      <p id="hint"></p>
+    </footer>
+    <footer class="edit">
+      <button id="play">Play cut</button>
+      <button id="export" class="primary">Save voice-over</button>
+      <label title="Removes background noise and key clicks. The recording itself is kept.">Clean up <select id="clean"><option value="full">Full</option><option value="gentle">Gentle</option><option value="off">Off (original)</option></select></label>
+      <label class="check"><input type="checkbox" id="tone"> Fill pauses with room sound</label>
+      <p id="cutinfo"></p>
+    </footer>
+  </div>
+</main>
+<dialog id="report"><h1></h1><p class="muted"></p><ul></ul><div><button id="copyreport">Copy for the agent</button><button id="closereport" class="primary">Close</button></div></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden></button></div>
+<script src="/dsp.js"></script><script src="/app.js"></script>
+</body>
+</html>
