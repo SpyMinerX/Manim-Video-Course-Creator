@@ -38,7 +38,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mamba"
           curl -fsSL https://micro.mamba.pm/api/micromamba/osx-64/latest | tar -xj -C "$RUNNER_TEMP/mamba" bin/micromamba
-          "$RUNNER_TEMP/mamba/bin/micromamba" create -y -q -r "$RUNNER_TEMP/mamba" -p "$RUNNER_TEMP/cairo" -c conda-forge --override-channels cairo pkg-config
+          "$RUNNER_TEMP/mamba/bin/micromamba" create -y -q -r "$RUNNER_TEMP/mamba" -p "$RUNNER_TEMP/cairo" -c conda-forge --override-channels cairo pkg-config zlib expat freetype
+          PKG_CONFIG_PATH="$RUNNER_TEMP/cairo/lib/pkgconfig:$RUNNER_TEMP/cairo/share/pkgconfig" "$RUNNER_TEMP/cairo/bin/pkg-config" --cflags --libs cairo
           echo "PKG_CONFIG=$RUNNER_TEMP/cairo/bin/pkg-config" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_PATH=$RUNNER_TEMP/cairo/lib/pkgconfig:$RUNNER_TEMP/cairo/share/pkgconfig" >> "$GITHUB_ENV"
           echo "LDFLAGS=-Wl,-rpath,$RUNNER_TEMP/cairo/lib" >> "$GITHUB_ENV"
