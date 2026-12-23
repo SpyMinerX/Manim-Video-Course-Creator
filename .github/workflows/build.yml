@@ -47,6 +47,25 @@ jobs:
       - name: Tests
         if: runner.os == 'macOS'
         run: python -m unittest discover tests
+      - name: Apple certificate  # without the secrets the app is built unsigned
+        if: runner.os == 'macOS'
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          [ -n "$CERT_P12" ] || { echo "::warning::No Apple certificate: the app is not signed"; exit 0; }
+          K="$RUNNER_TEMP/sign.keychain-db"; P=$(uuidgen)
+          security create-keychain -p "$P" "$K"; security set-keychain-settings -t 7200 "$K"; security unlock-keychain -p "$P" "$K"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$K" -P "$CERT_PASSWORD" -T /usr/bin/codesign; rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$P" "$K" > /dev/null
+          security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
+          ID=$(security find-identity -v -p codesigning "$K" | awk '/Developer ID Application/ {print $2; exit}'); [ -n "$ID" ]
+          xcrun notarytool store-credentials notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --keychain "$K"
+          echo "SIGN_ID=$ID" >> "$GITHUB_ENV"; echo "NOTARY=$K" >> "$GITHUB_ENV"
       - name: Build and test the app
         run: python packaging/build.py --version "${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}"
         env:

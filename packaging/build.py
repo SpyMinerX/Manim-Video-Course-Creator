@@ -40,12 +40,39 @@ def check_libraries(app):
         bad+=[f'{p.name}: {l.strip()}' for l in out if any(d in l for d in ('/opt/homebrew','/usr/local','/Users/'))]
     if bad: sys.exit('Libraries outside the app:\n'+'\n'.join(bad))
 
+MACHO={bytes.fromhex(x) for x in ('cffaedfe','cefaedfe','cafebabe','cafebabf')}
+def macho(p):
+    if p.is_symlink() or not p.is_file() or p.suffix in ('.a','.o','.class'): return False
+    with p.open('rb') as f: return f.read(4) in MACHO
+def codesign(*files):
+    for i in range(5):  # the time stamp server of Apple is not always reachable
+        try: return run('codesign','--force','--options','runtime','--timestamp','--entitlements',ROOT/'packaging/entitlements.plist','--sign',os.environ['SIGN_ID'],*files)
+        except subprocess.CalledProcessError:
+            if i==4: raise
+            time.sleep(20)
+def sign(app):
+    """Sign with the Developer ID in SIGN_ID, otherwise only for this computer. Apple wants every program and library signed, also those among the bundled tools; codesign --deep skips them."""
+    if not os.environ.get('SIGN_ID'): run('codesign','--force','--deep','--sign','-',app); run('codesign','--verify',app); return
+    files=sorted((p for p in app.rglob('*') if macho(p)),key=lambda p:-len(p.parts)); print(len(files),'programs and libraries to sign',flush=True)
+    for i in range(0,len(files),50): codesign(*files[i:i+50])
+    for p in sorted(app.rglob('*.framework'),key=lambda p:-len(p.parts)):
+        if not p.is_symlink(): codesign(p)
+    codesign(app); run('codesign','--verify','--deep','--strict',app)
+def notarize(file,staple):
+    """Have Apple check the file and attach the answer, so that macOS opens it without a warning. NOTARY names the login stored in the keychain."""
+    login=['--keychain-profile','notary','--keychain',os.environ['NOTARY']]; out=subprocess.run(['xcrun','notarytool','submit',str(file),*login,'--wait','--timeout','60m','--output-format','json'],capture_output=True,text=True)
+    answer=json.loads(out.stdout or '{}'); print('Notarization:',answer or out.stderr,flush=True)
+    if answer.get('status')!='Accepted':
+        if answer.get('id'): subprocess.run(['xcrun','notarytool','log',answer['id'],*login])
+        sys.exit('Apple did not accept the app.')
+    run('xcrun','stapler','staple',staple)
+
 def main():
     a=argparse.ArgumentParser(description=__doc__); a.add_argument('--version',default='0.0.0'); a.add_argument('--no-installer',action='store_true'); a=a.parse_args(); version=a.version.lstrip('v')
     run(sys.executable,ROOT/'app/setup_audio.py'); tex(); icon(); (ROOT/'build').mkdir(exist_ok=True); (ROOT/'build/version.txt').write_text(version)
     run(sys.executable,'-m','PyInstaller','--noconfirm','--log-level','WARN','--distpath',DIST,'--workpath',ROOT/'build',ROOT/'packaging/app.spec',env=os.environ|{'APP_VERSION':version})
     app=DIST/f'{NAME}.app' if MAC else DIST/NAME; target=app/'Contents/Resources/bundled' if MAC else app/'bundled'; print('Copying tools',flush=True); shutil.copytree(TOOLS,target,symlinks=True,dirs_exist_ok=True)
-    if MAC: run('codesign','--force','--deep','--sign','-',app); run('codesign','--verify',app); check_libraries(app)
+    if MAC: sign(app); check_libraries(app)
     run(sys.executable,ROOT/'packaging/smoke.py',app/f'Contents/MacOS/{NAME}' if MAC else app/f'{NAME}.exe')
     if a.no_installer: return
     if WINDOWS:
@@ -53,11 +80,13 @@ def main():
         if not iscc: sys.exit('Inno Setup is missing: https://jrsoftware.org/isdl.php')
         run(iscc,'/Qp',f'/DVersion={version}',ROOT/'packaging/installer.iss')
     if MAC:
+        signed=bool(os.environ.get('SIGN_ID')); dmg=DIST/f"VideoCourseCreator-{version}-macOS-{'AppleSilicon' if platform.machine()=='arm64' else 'Intel'}.dmg"
+        if signed: file=ROOT/'build/app.zip'; run('codesign','--verify','--deep','--strict',app); run('ditto','-c','-k','--keepParent',app,file); notarize(file,app)
         stage=ROOT/'build/dmg'; shutil.rmtree(stage,ignore_errors=True); stage.mkdir(parents=True); shutil.move(app,stage/app.name); (stage/'Applications').symlink_to('/Applications')
-        chip='AppleSilicon' if platform.machine()=='arm64' else 'Intel'
         for i in range(8):  # macOS sometimes still scans the new files: "Resource busy"
-            try: run('hdiutil','create','-volname',NAME,'-srcfolder',stage,'-ov','-format','UDZO',DIST/f'VideoCourseCreator-{version}-macOS-{chip}.dmg'); break
+            try: run('hdiutil','create','-volname',NAME,'-srcfolder',stage,'-ov','-format','UDZO',dmg); break
             except subprocess.CalledProcessError:
                 if i==7: raise
                 time.sleep(10)
+        if signed: run('codesign','--timestamp','--sign',os.environ['SIGN_ID'],dmg); notarize(dmg,dmg); run('spctl','--assess','--type','open','--context','context:primary-signature','-v',dmg)
 if __name__=='__main__': main()
