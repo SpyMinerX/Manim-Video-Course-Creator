@@ -11,10 +11,10 @@ from pathlib import Path
 from urllib.parse import parse_qs
 SOURCE=Path(__file__).resolve().parent
 sys.path[:0]=[str(SOURCE.parent),str(SOURCE)]
-import audio, course, edit, jobs, paths, render
+import audio, course, edit, jobs, paths, render, update
 HERE=paths.HERE/'app'
 
-STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
+STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/update.js':('update.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
 MAX_BODY=512*1024*1024
 LOCK=threading.Lock()
 TEMP=paths.long(tempfile.mkdtemp(prefix='recorder-')); atexit.register(shutil.rmtree,TEMP,True)  # full .course files on their way in and out
@@ -132,6 +132,9 @@ class Handler(BaseHTTPRequestHandler):
         if get and path=='/api/features': return self.reply({**audio.features(),'app':paths.FROZEN,'workers':paths.workers(),'schema':{k:course.schema(v) for k,v in course.VISUALS.items()}})
         if get and path=='/api/ping': SEEN[:]=[time.time(),False]; return self.reply({'app':'video-course-creator'})
         if self.command=='POST' and path=='/api/bye': SEEN[1]=True; self.body(); return self.reply({'ok':True})
+        if get and path=='/api/update': return self.reply(update.info())
+        if self.command=='POST' and (n:=re.fullmatch(r'/api/update/(check|download|install|auto)',path)):
+            self.body(); return self.reply(update_step(self.server,n[1],'on=1' in query))
         if get and path=='/api/jobs': SEEN[:]=[time.time(),False]; return self.reply([j.info() for j in reversed(jobs.JOBS)])
         if self.command=='POST' and path=='/api/jobs/pause': jobs.PAUSED[0]=time.time()+900 if 'on=1' in query else 0; self.body(); return self.reply({'ok':True})
         if self.command=='POST' and (n:=re.fullmatch(r'/api/jobs/(\d+)/stop',path)): self.body(); jobs.stop(int(n[1])); return self.reply({'ok':True})
@@ -235,6 +238,17 @@ def show(folder):
     else: subprocess.Popen(['open' if sys.platform=='darwin' else 'xdg-open',str(folder)])
     return True
 
+def update_step(server,step,on):
+    if step=='auto': update.set_auto(on)
+    if step=='check' or step=='auto' and on:
+        try: update.check()
+        except (OSError,ValueError) as e: raise RuntimeError(f'GitHub cannot be reached: {e}') from None
+    if step=='download' or step in ('check','auto') and update.settings()['auto']: threading.Thread(target=update.download,daemon=True).start()
+    if step=='install':
+        if jobs.active(): raise RuntimeError('Videos are still being rendered. Install the update when they are finished.')
+        if update.install(): threading.Timer(.5,server.shutdown).start()  # the answer goes out first
+    return update.info()
+
 class Server(ThreadingHTTPServer):
     allow_reuse_address=os.name!='nt'  # on Windows this would let two programs share one port
 
@@ -288,6 +302,7 @@ def main():
     if audio.features()['listen'] is True: threading.Thread(target=audio.Listener.load,daemon=True).start()
     server=open_server(a.port); url=f'http://127.0.0.1:{server.server_port}'; (paths.ROOT/'.cache/port').write_text(str(server.server_port))
     print(f'Video Course Creator: {url}  (Ctrl+C to stop)',flush=True)
+    if update.version() and not a.no_browser: threading.Thread(target=update.watch,daemon=True).start()
     if window: SEEN[0]=time.time(); open_window(url); threading.Thread(target=close_with_window,args=(server,),daemon=True).start()
     elif not a.no_browser: webbrowser.open(url)
     try: server.serve_forever()

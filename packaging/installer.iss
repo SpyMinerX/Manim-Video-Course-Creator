@@ -30,3 +30,15 @@ Name: "{autoprograms}\Video Course Creator"; Filename: "{app}\Video Course Creat
 Name: "{autodesktop}\Video Course Creator"; Filename: "{app}\Video Course Creator.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\Video Course Creator.exe"; Description: "Start Video Course Creator"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Video Course Creator.exe"; Flags: nowait; Check: Relaunch
+[Code]
+// The app updates itself with /relaunch=1: wait until it has closed, start the new version afterwards.
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+function InitializeSetup: Boolean;
+begin
+  if Relaunch then Sleep(4000);
+  Result := True;
+end;

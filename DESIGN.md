@@ -6,7 +6,7 @@ Every scene of every course follows these rules. The code lives in `engine/core.
 - **Background:** dark `#101820` with the **checkered grid** (faint `NumberPlane`, lines `#344958` at 35 % opacity). `LectureScene.construct` adds it to every scene automatically, so do not add another one and do not hide it.
 - **Colours:** text `FG #E9F0F5`, secondary text `MUTED #9CAFBF`, accents `X #58B8E8` (blue), `Y #FFCF66` (yellow), `Z #E98491` (pink), `GREEN #67D9AB`. In drawings with axes, blue, yellow and pink are x, y and z. Use no other colours.
 - **Style:** flat, schematic, outline-first: coloured strokes (3–5 px), fills at ~30 % opacity. Drawings are schematic and not to scale; say so in the voice-over where it matters. No external images, clip art or fonts: everything is drawn in Manim.
-- **Layout:** title at the top (`self.heading`), footer `<label> / <scene id> · <course title>` at the bottom, content in between. Illustration left, text/steps right (`self.steps`). Keep 0.35 units of margin to the frame edge.
+- **Layout:** title at the top (`self.heading`), footer `<label> / <episode number> · <course title>` at the bottom (no scene number), content in between. Illustration left, text/steps right (`self.steps`). Keep 0.35 units of margin to the frame edge.
 - **Language:** on-screen text and narration use the language of the course. Code, comments and docs are English.
 
 ## Structure of an episode

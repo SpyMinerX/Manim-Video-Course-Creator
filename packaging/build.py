@@ -42,7 +42,7 @@ def check_libraries(app):
 
 def main():
     a=argparse.ArgumentParser(description=__doc__); a.add_argument('--version',default='0.0.0'); a.add_argument('--no-installer',action='store_true'); a=a.parse_args(); version=a.version.lstrip('v')
-    run(sys.executable,ROOT/'app/setup_audio.py'); tex(); icon()
+    run(sys.executable,ROOT/'app/setup_audio.py'); tex(); icon(); (ROOT/'build').mkdir(exist_ok=True); (ROOT/'build/version.txt').write_text(version)
     run(sys.executable,'-m','PyInstaller','--noconfirm','--log-level','WARN','--distpath',DIST,'--workpath',ROOT/'build',ROOT/'packaging/app.spec',env=os.environ|{'APP_VERSION':version})
     app=DIST/f'{NAME}.app' if MAC else DIST/NAME; target=app/'Contents/Resources/bundled' if MAC else app/'bundled'; print('Copying tools',flush=True); shutil.copytree(TOOLS,target,symlinks=True,dirs_exist_ok=True)
     if MAC: run('codesign','--force','--deep','--sign','-',app); run('codesign','--verify',app); check_libraries(app)

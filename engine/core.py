@@ -7,7 +7,7 @@ class Lecture:
         self.add(NumberPlane(x_range=[-8,8,1],y_range=[-5,5,1],background_line_style={'stroke_color':GRID,'stroke_width':1,'stroke_opacity':.35},axis_config={'stroke_opacity':0}))  # checkered background, see DESIGN.md
         self.visual=os.environ['COURSE_VISUAL']
         self.heading=fit(txt(os.environ.get('COURSE_TITLE') or META.get('title','Titel'),42),12.8).to_edge(UP,buff=.35)
-        self.footer=txt((META['footer']+'  /  ' if META.get('footer') else '')+os.environ.get('COURSE_ID','00_01')+'   ·   '+META.get('title',''),19,MUTED).to_edge(DOWN,buff=.22)
+        self.footer=txt((META['footer']+'  /  ' if META.get('footer') else '')+os.environ.get('COURSE_ID','00_01').split('_')[0]+'   ·   '+META.get('title',''),19,MUTED).to_edge(DOWN,buff=.22)
         spec=json.loads(Path(os.environ['COURSE_SPEC']).read_text(encoding='utf-8')) if self.visual=='builtin' else None
         if self.visual!='intro_title' and not (spec and spec['type']=='title'): self.add(self.footer); self.a(FadeIn(self.heading),t=.65)
         if spec: getattr(self,'b_'+spec['type'])(spec)  # built-in visual drawn from data, see builtin.py
