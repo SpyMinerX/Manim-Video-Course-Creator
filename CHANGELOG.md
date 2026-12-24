@@ -7,6 +7,8 @@ Newest version first. Downloads are on the [Releases page](../../releases).
 - Menu bar with **File**, **Edit**, **View** and **Help**, with keys such as Ctrl+O, Ctrl+Shift+S and Ctrl+1 to Ctrl+4. *More* and *Save as …* moved there.
 - The app asks before it closes a course or the window without saving.
 - Taking the version from a file also replaces videos that came from an earlier file. Videos rendered on this computer and all recordings stay.
+
+## 1.2.1 – 2026-12-24
 - Fixed: in Cut, the buttons *Take 1*, *Take 2* … did not choose a take (only in 1.2.0).
 - The app also looks for updates when its window is opened again, not only after a complete start.
 
