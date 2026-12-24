@@ -142,9 +142,10 @@ function ask(title, content, ok, action, remove) { // dialog with fields; stays 
   return new Promise(done => { d.querySelector('.cancel').onclick = () => d.close(); d.onclose = () => done(); form.onsubmit = async e => { e.preventDefault(); d.querySelector('.ok').disabled = true; try { await action(Object.fromEntries(new FormData(form))); d.close(); } catch (x) { console.error(x); bad(x); } finally { d.querySelector('.ok').disabled = false; } }; d.showModal(); });
 }
 const LANGUAGES = [['en', 'English'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['pt', 'Portuguese'], ['nl', 'Dutch'], ['pl', 'Polish'], ['tr', 'Turkish']];
-$('newcourse').onclick = guard(async () => {
+$('newcourse').onclick = guard(newCourse);
+async function newCourse() {
   await ask('New course', [field('Course title', 'title', '', { required: true, maxLength: 120 }), field('First episode', 'episode', '', { placeholder: 'First episode' }), field('Language', 'language', navigator.language.slice(0, 2) === 'de' ? 'de' : 'en', {}, LANGUAGES), field('Author', 'author', '', { placeholder: 'optional' })], 'Create course', async v => { const c = await api('/api/new', { method: 'POST', body: JSON.stringify(v) }); courses = await api('/api/courses'); tab = 'write'; await openCourse(c.id); toast('Course created. Start with the text of the first scene.'); });
-});
+}
 $('newepisode').onclick = guard(async () => {
   if (!await leaveWrite()) return; const now = outline.chapters.find(c => c.episodes.some(e => e.id === $('episode').value)), chapter = field('Chapter', 'chapter', now?.id, {}, [...outline.chapters.map(c => [c.id, `${c.id} · ${c.title}`]), ['', 'New chapter …']]), fresh = field('Title of the new chapter', 'chapterTitle'); const show = () => { fresh.hidden = chapter.lastChild.value !== ''; fresh.lastChild.required = !fresh.hidden; }; chapter.lastChild.onchange = show; show();
   await ask('New episode', [field('Title', 'title', '', { required: true, maxLength: 120 }), chapter, fresh], 'Add episode', async v => { const id = await change('add_episode', v); tab = 'write'; await reload(id); });
@@ -155,12 +156,12 @@ $('editepisode').onclick = guard(async () => {
   await ask(`Episode ${id}`, [field('Title', 'title', e.title, { required: true, maxLength: 120 }), field('Sources and notes, not shown', 'note', e.note, { rows: 3 }), field(`Title of chapter ${ch.id}`, 'chapter', ch.title, { required: true })], 'Save', async v => { await change('edit_episode', { id, title: v.title, note: v.note }); if (v.chapter !== ch.title) await change('edit_chapter', { id: ch.id, title: v.chapter }); await reload(); },
     ['Delete episode', async () => { const back = S.id; await reload(await change('delete_episode', { id })); toast(`“${e.title}” deleted. Recordings are kept on the disk.`, false, ['Undo', guard(async () => { await change('undo'); await reload(back); toast('It is back.'); })]); }]);
 });
-$('settings').onclick = guard(async () => {
+async function courseSettings() {
   if (!await leaveWrite()) return; const m = outline.meta, l = m.links || [], lang = LANGUAGES.some(x => x[0] === m.language) ? LANGUAGES : [...LANGUAGES, [m.language, m.language]];
   await ask('Course settings', [field('Title', 'title', m.title, { required: true }), field('Author', 'author', m.author), field('Line below the title', 'tagline', m.tagline), field('Short label in the footer', 'footer', m.footer, { maxLength: 20 }), field('Language', 'language', m.language, {}, lang), field('Your reading speed in words per minute', 'wpm', m.wpm, { type: 'number', min: 60, max: 260, required: true }),
     field('Intro, played before every other episode', 'intro', m.intro || '', {}, [['', 'None'], ...scenes.map(s => [s.id, `${s.id} · ${s.title}`])]), ...[0, 1].flatMap(i => [field(`End screen, link ${i + 1}: name`, 'n' + i, l[i]?.[0]), field(`End screen, link ${i + 1}: address`, 'a' + i, l[i]?.[1])])], 'Save',
     async v => { const links = [0, 1].filter(i => v['n' + i].trim() && v['a' + i].trim()).map(i => [v['n' + i].trim(), v['a' + i].trim()]); await change('settings', { ...Object.fromEntries(['title', 'author', 'tagline', 'footer', 'language'].map(k => [k, v[k]])), wpm: +v.wpm, intro: v.intro || null, links }); courses = await api('/api/courses'); S.stale = true; W = null; await openCourse(C.id); });
-});
+}
 
 // ---------- preview ----------
 async function trusted(f) { // code from a loaded file runs only after a question

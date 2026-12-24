@@ -14,7 +14,7 @@ sys.path[:0]=[str(SOURCE.parent),str(SOURCE)]
 import audio, course, edit, files, jobs, paths, render, update
 HERE=paths.HERE/'app'
 
-STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/files.js':('files.js','text/javascript'),'/timeline.js':('timeline.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/update.js':('update.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
+STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/files.js':('files.js','text/javascript'),'/timeline.js':('timeline.js','text/javascript'),'/menu.js':('menu.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/update.js':('update.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
 MAX_BODY=512*1024*1024
 LOCK=threading.Lock()
 TEMP=paths.long(tempfile.mkdtemp(prefix='recorder-')); atexit.register(shutil.rmtree,TEMP,True)  # full .course files on their way in and out
@@ -163,7 +163,11 @@ class Handler(BaseHTTPRequestHandler):
             except OSError as e: raise RuntimeError(f'The file cannot be read: {e.strerror or e}') from None
             if 'ask' in r: PICKED.clear(); key=str(time.time_ns()); PICKED[key]=found; r['again']=key
             return self.reply(r)
-        if get and path=='/api/features': return self.reply({**audio.features(),'app':paths.FROZEN,'workers':paths.workers(),'schema':{k:course.schema(v) for k,v in course.VISUALS.items()}})
+        if get and path=='/api/features': return self.reply({**audio.features(),'app':paths.FROZEN,'browser':in_browser(),'workers':paths.workers(),'schema':{k:course.schema(v) for k,v in course.VISUALS.items()}})
+        if get and path=='/api/alive': return self.reply({'ok':True})  # asked by the window itself, says nothing about the page
+        if self.command=='POST' and path=='/api/window':
+            if not (body:=self.body()): return
+            in_browser(bool(json.loads(body).get('browser'))); return self.reply({'ok':True})
         if get and path=='/api/ping': SEEN[:]=[time.time(),False]; return self.reply({'app':'video-course-creator'})
         if self.command=='POST' and path=='/api/bye': SEEN[1]=True; self.body(); return self.reply({'ok':True})
         if get and path=='/api/update': return self.reply(update.info())
@@ -305,7 +309,21 @@ def use_venv():
             try: sys.exit(subprocess.run([str(p),*sys.argv],env=os.environ|{'RECORDER_VENV':'1'}).returncode)
             except KeyboardInterrupt: sys.exit(0)
 
+def in_browser(on=None):
+    """Has the user chosen the browser instead of the window of the app? With on: remember the choice."""
+    p=paths.ROOT/'.cache/browser'
+    if on is None: return p.is_file()
+    if on: p.touch(); open_browser(f"http://127.0.0.1:{(paths.ROOT/'.cache/port').read_text()}")
+    else: p.unlink(missing_ok=True)
+
 def open_window(url):
+    """The window of the app, until it is closed. Without a web view in the system, or if the user wants it: the browser."""
+    if not in_browser():
+        try: import window; return window.show(url)
+        except Exception as e: print(f'No window of its own: {type(e).__name__}: {e}',file=sys.stderr,flush=True)
+    open_browser(url)
+
+def open_browser(url):
     """Edge or Chrome as a window of its own with its own settings, else a tab in the default browser."""
     if paths.WINDOWS: places=[Path(os.environ.get(v,'C:/'))/p for p in ('Google/Chrome/Application/chrome.exe','Microsoft/Edge/Application/msedge.exe') for v in ('ProgramFiles','ProgramFiles(x86)','LocalAppData')]
     elif sys.platform=='darwin': places=[Path(r)/f'Applications/{n}.app' for r in ('/',Path.home()) for n in ('Google Chrome','Microsoft Edge','Chromium')]
@@ -331,18 +349,28 @@ def close_with_window(server):
         time.sleep(2); quiet=0 if SEEN[0]!=last else quiet+2; last=SEEN[0]
         if quiet>(75 if SEEN[1] else 900) and not jobs.active(): server.shutdown(); return
 
+def in_window(port):
+    """The server runs as a program of its own: it finishes rendering when the window is closed, and the window can be opened again meanwhile."""
+    if not (url:=running()):
+        start=[sys.executable] if paths.FROZEN else [sys.executable,str(paths.HERE/'main.py')]; quiet={k:subprocess.DEVNULL for k in ('stdin','stdout','stderr')}
+        p=subprocess.Popen([*start,'--serve','--port',str(port)],**quiet,**({'creationflags':subprocess.CREATE_NO_WINDOW|subprocess.CREATE_NEW_PROCESS_GROUP} if paths.WINDOWS else {'start_new_session':True}))
+        for _ in range(600):
+            if (url:=running()) or p.poll() is not None: break
+            time.sleep(.1)
+        if not url: sys.exit(f'The app did not start. See {paths.ROOT/".cache/app.log"}')
+    open_window(url)
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--port',type=int,default=8790); p.add_argument('--no-browser',action='store_true',help='only start the server'); p.add_argument('--serve',action='store_true',help=argparse.SUPPRESS); p.add_argument('--window',action='store_true',help='open as a window and end when it is closed (always on in the packaged app)'); a=p.parse_args()
-    use_venv(); (paths.ROOT/'.cache').mkdir(parents=True,exist_ok=True); window=(a.window or paths.FROZEN) and not a.no_browser
-    if paths.FROZEN: sys.stdout=sys.stderr=open(paths.ROOT/'.cache/app.log','w',encoding='utf-8',buffering=1)
-    if window and (url:=running()): return open_window(url)
-    if paths.FROZEN and sys.platform=='darwin' and window and not a.serve:  # macOS starts an app only once; a separate server lets it be opened again while it renders
-        subprocess.Popen([sys.executable,'--serve'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True); return
+    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('--port',type=int,default=8790); p.add_argument('--no-browser',action='store_true',help='only start the server'); p.add_argument('--serve',action='store_true',help=argparse.SUPPRESS); p.add_argument('--check-window',help=argparse.SUPPRESS); p.add_argument('--window',action='store_true',help='open as a window and end when it is closed (always on in the packaged app)'); a=p.parse_args()
+    use_venv(); (paths.ROOT/'.cache').mkdir(parents=True,exist_ok=True); window=(a.window or paths.FROZEN) and not a.no_browser and not a.serve
+    if paths.FROZEN: sys.stdout=sys.stderr=open(paths.ROOT/'.cache'/('window.log' if window or a.check_window else 'app.log'),'w',encoding='utf-8',buffering=1)
+    if a.check_window: import window as w; return w.check(running(),a.check_window)
+    if window: return in_window(a.port)
     if audio.features()['listen'] is True: threading.Thread(target=audio.Listener.load,daemon=True).start()
     server=open_server(a.port); url=f'http://127.0.0.1:{server.server_port}'; (paths.ROOT/'.cache/port').write_text(str(server.server_port))
     print(f'Video Course Creator: {url}  (Ctrl+C to stop)',flush=True)
     if update.version() and not a.no_browser: threading.Thread(target=update.watch,daemon=True).start()
-    if window: SEEN[0]=time.time(); open_window(url); threading.Thread(target=close_with_window,args=(server,),daemon=True).start()
+    if a.serve: SEEN[0]=time.time(); threading.Thread(target=close_with_window,args=(server,),daemon=True).start()
     elif not a.no_browser: webbrowser.open(url)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

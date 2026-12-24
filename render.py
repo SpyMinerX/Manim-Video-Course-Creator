@@ -272,11 +272,16 @@ def visual_methods(course):
     files=[f for f in sorted(course.visuals.glob('*.py')) if f.stem not in coursefile.RESERVED]
     return {name[2:] for f in files for name in coursefile.animations(f.read_text(encoding='utf-8'))[0]}
 
+def unmarked_clips(course):
+    """Clips that came with a file and were not rendered here: {(quality, scene id)}. A newer file may replace them."""
+    return {(q,s.id) for q in QUALITY for s in load_scenes(False,course) if clip_path(s,q).is_file() and not mark_file(s,q).is_file()}
+
 def import_course(raw,update=False):
     """Load a .course file (content or path) into courses/<id>/. Returns (Course, warnings). Runs nothing from the file."""
     if isinstance(raw,Path):
         if not coursefile.is_full(raw): return import_course(raw.read_bytes(),update)
-        c,warnings=import_course(coursefile.read_full(raw),update); return c,warnings+coursefile.restore_media(c,raw)[1]
+        data=coursefile.read_full(raw); cid=coursefile.load(data)[0]['id']; loose=unmarked_clips(get_course(cid)) if update and (ROOT/'courses'/cid/'course.json').is_file() else set()
+        c,warnings=import_course(data,update); return c,warnings+coursefile.restore_media(c,raw,loose)[1]
     data,warnings=coursefile.load(raw)
     base=ROOT/'courses'/data['id']
     if (base/'course.json').is_file() and update:
