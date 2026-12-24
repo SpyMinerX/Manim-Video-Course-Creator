@@ -13,7 +13,17 @@ on:
 permissions:
   contents: read
 jobs:
+  branch:
+    name: Tag is on the release branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/release || { echo "::error::Merge main into release first and tag the release branch."; exit 1; }
   build:
+    needs: branch
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +80,14 @@ jobs:
         run: python packaging/build.py --version "${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Check the disk image
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -noautoopen dist/*.dmg; V="/Volumes/Video Course Creator"; ls -la "$V"
+          [ "$(readlink "$V/Applications")" = /Applications ]; codesign --verify --deep --strict "$V/Video Course Creator.app"
+          [ -z "$SIGN_ID" ] || xcrun stapler validate "$V/Video Course Creator.app"
+          open "$V"; sleep 8; screencapture -x dist/window.png || true
+          hdiutil detach "$V" -force
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -77,6 +95,7 @@ jobs:
           path: |
             dist/*.exe
             dist/*.dmg
+            ${{ !startsWith(github.ref, 'refs/tags/') && 'dist/window.png' || '' }}
           if-no-files-found: error
           compression-level: 0
   release:

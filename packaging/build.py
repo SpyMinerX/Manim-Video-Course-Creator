@@ -82,11 +82,12 @@ def main():
     if MAC:
         signed=bool(os.environ.get('SIGN_ID')); dmg=DIST/f"VideoCourseCreator-{version}-macOS-{'AppleSilicon' if platform.machine()=='arm64' else 'Intel'}.dmg"
         if signed: file=ROOT/'build/app.zip'; run('codesign','--verify','--deep','--strict',app); run('ditto','-c','-k','--keepParent',app,file); notarize(file,app)
-        stage=ROOT/'build/dmg'; shutil.rmtree(stage,ignore_errors=True); stage.mkdir(parents=True); shutil.move(app,stage/app.name); (stage/'Applications').symlink_to('/Applications')
+        import dmg as image
         for i in range(8):  # macOS sometimes still scans the new files: "Resource busy"
-            try: run('hdiutil','create','-volname',NAME,'-srcfolder',stage,'-ov','-format','UDZO',dmg); break
-            except subprocess.CalledProcessError:
+            dmg.unlink(missing_ok=True); print('Writing',dmg.name,flush=True)
+            try: image.build(app,dmg,NAME,ROOT/'build/dmg'); break
+            except Exception as e:
                 if i==7: raise
-                time.sleep(10)
+                print(e,flush=True); time.sleep(10)
         if signed: run('codesign','--timestamp','--sign',os.environ['SIGN_ID'],dmg); notarize(dmg,dmg); run('spctl','--assess','--type','open','--context','context:primary-signature','-v',dmg)
 if __name__=='__main__': main()

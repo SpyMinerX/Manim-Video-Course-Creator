@@ -16,7 +16,7 @@ No animation code is needed: there are 11 ready-made animations (points, cards, 
 Download the latest version from **[Releases](../../releases/latest)**. Python, Manim, FFmpeg and LaTeX are included.
 
 - **Windows:** run `VideoCourseCreator-…-Windows-Setup.exe`. No administrator needed. The program is not signed, so Windows may warn: *More info → Run anyway*.
-- **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is not notarised, so allow it once under *System Settings → Privacy & Security → Open Anyway*.
+- **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is signed and notarised by Apple.
 
 The app opens as a window of Chrome or Edge, or in your default browser if neither is installed. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
 
@@ -56,7 +56,7 @@ The app opens as a window of Chrome or Edge, or in your default browser if neith
 | `.course`, full | the same plus voice-overs, takes and videos (a renamed ZIP) | **More → Save with recordings and videos**, or `render.py export --full` |
 
 - Loaded courses live in `courses/<id>/`. This folder is not part of the repository. The folder is the working copy, a `.course` file is a snapshot.
-- Loading a newer version keeps all recordings and saves the old scripts in `backups/`. Existing recordings and videos are never overwritten.
+- Loading a newer version keeps all recordings and saves the old scripts in `backups/`. Existing recordings are never overwritten. A full file only replaces the videos of scenes that the new version changed.
 - Deleted takes and temporary files are not exported.
 - Loading runs no code, but **previewing and rendering run the Python code in the file**. The app asks once per file; only agree for files you trust.
 
@@ -98,7 +98,7 @@ python -m pip install -r packaging/requirements.txt
 python packaging/build.py --version 1.0.0          # also tests the result; Windows needs Inno Setup
 ```
 
-GitHub Actions does the same for Windows and both kinds of Mac ([build.yml](.github/workflows/build.yml)): a tag such as `v1.2.0` publishes a release, a manual run only builds.
+GitHub Actions does the same for Windows and both kinds of Mac ([build.yml](.github/workflows/build.yml)): a tag such as `v1.2.0` on the branch `release` publishes a version, a manual run only builds.
 
 ## Project layout
 
@@ -118,3 +118,9 @@ DESIGN.md              look and timing of all videos
 examples/, tests/      example course, python -m unittest discover tests
 courses/<id>/          loaded courses (not in the repository)
 ```
+
+## License
+
+Free to use, change and share, but **not to sell** and **not for training AI**: see [LICENSE.md](LICENSE.md). The courses and videos you make with the app are yours. The bundled programs have [their own licenses](packaging/THIRD_PARTY.md).
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
