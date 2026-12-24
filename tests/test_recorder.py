@@ -1,5 +1,6 @@
 import array, http.client, json, math, random, shutil, subprocess, sys, tempfile, threading, unittest, wave
 from pathlib import Path
+from unittest import mock
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'app')]
 import audio, course, render, server
@@ -110,4 +111,11 @@ a.deepEqual(DSP.cutOut(o,.5,2.98),[{file:'t',start:4,end:5}]); a.deepEqual(DSP.c
 const w=new DataView(DSP.encodeWav(new Float32Array([0,1,-1]))); a.equal(w.byteLength,53); a.equal(w.getUint8(49)<<16|w.getUint8(48)<<8|w.getUint8(47),8388607);
 """
         r=subprocess.run(['node','-e',js,str(ROOT/'app/dsp.js')],capture_output=True,text=True); self.assertEqual(r.returncode,0,r.stderr)
+
+class ServerStart(unittest.TestCase):
+    def test_start_does_not_search_the_network(self):
+        with mock.patch('socket.getfqdn',side_effect=AssertionError('name lookup')): s=server.open_server(0)
+        try: self.assertEqual((s.server_name,s.server_port),s.server_address); self.assertGreater(s.server_port,0)
+        finally: s.server_close()
+
 if __name__=='__main__': unittest.main()
