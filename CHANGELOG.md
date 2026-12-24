@@ -2,6 +2,15 @@
 
 Newest version first. Downloads are on the [Releases page](../../releases).
 
+## Next version
+- Start page: open a `.course` file, create a course or choose one on this computer. No course is opened by itself any more.
+- **Save** writes the course to its file, **Close course** leads back to the start page.
+- Write: drag spoken lines, parts of the picture and the end of the scene to their time.
+- Record: large video with the text right below or next to it, nothing else on the screen while recording. The text gets smaller if a line would not fit.
+- Cut: drag a recorded line to its place, or move it to its planned time.
+- Windows: the program files name the product and its version, and the starter is compiled for this app. Antivirus programs should report it less often.
+- Fixed an empty page after a slow start.
+
 ## 1.1.1 – 2026-12-24
 - macOS: the app is signed and notarised by Apple, so it opens without a warning.
 - macOS: the app no longer asks for access to devices on the local network.

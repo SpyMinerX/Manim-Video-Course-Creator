@@ -11,14 +11,14 @@ const clone = x => JSON.parse(JSON.stringify(x));
 
 function drawWrite() {
   const e = S.editor, s = e.scene; if (W?.dirty && W.id === s.id && W.course === S.course) return;
-  W = { id: s.id, course: S.course, base: e.base, title: s.title, voice: s.voice, animation: s.animation, duration: s.duration, visual: clone(s.visual), source: e.source, file: e.file, dirty: false, lines: [], drafts: {} };
+  W = { id: s.id, course: S.course, base: e.base, title: s.title, voice: s.voice, animation: s.animation, duration: s.duration, visual: clone(s.visual), source: e.source, file: e.file, dirty: false, lines: [], drafts: {}, cues: null, own: new Map(P.cut.filter(c => c.pause != null).map(c => [c.text, c.pause])) }; // own: pauses set by hand
   $('w-title').value = W.title; $('w-voice').value = W.voice; $('w-notes').value = W.animation; $('w-duration').value = W.duration; $('w-auto').checked = false; W.first = true;
   $('w-type').replaceChildren(...Object.entries(TYPES).map(([value, textContent]) => el('option', { value, textContent })), el('option', { value: 'own', textContent: 'Own animation (Python)' }));
   $('w-type').value = typeof W.visual === 'string' ? 'own' : W.visual.type; for (const x of ['title', 'voice', 'notes']) $('w-' + x).lang = C.language;
-  problem(null); drawForm(); const key = S.course + W.id; if (drawWrite.shown !== key) { drawWrite.shown = key; showPreview(); $('w-state').textContent = ''; } dirtyMark(); guard(timing)();
+  problem(null); drawForm(); const key = S.course + W.id; if (drawWrite.shown !== key) { drawWrite.shown = key; showPreview(); $('w-state').textContent = ''; } dirtyMark(); guard(timing)(); guard(findCues)();
   const here = scenes.filter(x => x.episode === S.episode), i = here.findIndex(x => x.id === s.id); $('w-up').disabled = i <= 0; $('w-down').disabled = i >= here.length - 1;
 }
-function dirtyMark(on = W.dirty) { W.dirty = on; $('w-save').disabled = $('w-revert').disabled = !on; $('w-dirty').textContent = on ? 'Unsaved changes' : `Scene ${W.id} · all changes saved`; }
+function dirtyMark(on = W.dirty) { W.dirty = on; $('w-revert').disabled = !on; $('w-dirty').textContent = on ? 'Changed, not saved yet' : `Scene ${W.id}`; drawFile(); }
 function changed() { dirtyMark(true); if (!previewing && $('w-none').hidden) $('w-state').textContent = 'Older version. Press a preview button to see the changes.'; }
 function problem(list) { const p = $('w-error'); p.hidden = !list; p.replaceChildren(...(list || []).flatMap((t, i) => i ? [el('br'), t] : [t])); if (list) p.scrollIntoView({ block: 'nearest' }); }
 
@@ -29,7 +29,7 @@ async function timing() {
   if (now) { w.duration = r.seconds; $('w-duration').value = r.seconds; } $('w-duration').disabled = now;
   const words = w.voice.split(/\s+/).filter(Boolean).length, n = r.lines.length, over = !now && r.seconds > w.duration * 1.15;
   $('w-count').textContent = `${n} line${n === 1 ? '' : 's'} · ${words} words · about ${r.seconds} s to read` + (over ? `, longer than the ${w.duration} s of the scene` : ''); $('w-count').classList.toggle('over', over);
-  w.lines = r.lines; document.querySelectorAll('#w-form select.at').forEach(e => e.fill());
+  w.lines = r.lines; drawTime(); document.querySelectorAll('#w-form select.at').forEach(e => e.fill());
 }
 const later = () => { clearTimeout(later.t); later.t = setTimeout(guard(timing), 350); };
 
@@ -42,8 +42,8 @@ function input(o, k, kind, required) {
 function colour(o) { const e = el('select', { className: 'colour', title: 'Colour' }, el('option', { value: '', textContent: 'Auto colour' }), ...COLOURS.map(c => el('option', { value: c, textContent: c === 'muted' ? 'Grey' : c[0].toUpperCase() + c.slice(1) }))); e.value = o.color || ''; const show = () => e.dataset.c = e.value; show(); e.onchange = () => { if (e.value) o.color = e.value; else delete o.color; show(); changed(); }; return e; }
 function appears(o, k = 'at') { // time as "with line n", because that is what it should match
   const e = el('select', { className: 'at', title: 'When it appears' });
-  e.fill = () => { const v = o[k], near = v == null ? -1 : W.lines.findIndex(l => Math.abs(l.at - v) < .004); e.replaceChildren(el('option', { value: '', textContent: 'Automatic' }), ...W.lines.map((l, i) => el('option', { value: l.at, textContent: `With line ${i + 1}`, title: l.text })), ...(v != null && near < 0 ? [el('option', { value: v, textContent: `At ${Math.round(v * 100)} %` })] : [])); e.value = v == null ? '' : near >= 0 ? W.lines[near].at : v; };
-  e.fill(); e.onchange = () => { if (e.value === '') delete o[k]; else o[k] = +e.value; changed(); }; return e;
+  e.fill = () => { const v = o[k]; W.lines.length && planW(W).forEach((l, i) => W.lines[i].at = round3(l.start / W.duration)); const near = v == null ? -1 : W.lines.findIndex(l => Math.abs(l.at - v) < .012); e.replaceChildren(el('option', { value: '', textContent: 'Automatic' }), ...W.lines.map((l, i) => el('option', { value: l.at, textContent: `With line ${i + 1}`, title: l.text })), ...(v != null && near < 0 ? [el('option', { value: v, textContent: `At ${Math.round(v * 100)} %` })] : [])); e.value = v == null ? '' : near >= 0 ? W.lines[near].at : v; };
+  e.fill(); e.onchange = () => { if (e.value === '') delete o[k]; else o[k] = +e.value; changed(); drawTime(); }; return e;
 }
 function itemRow(list, i) { // "text" or { text | math, color, at }; simple texts stay simple
   const v = list[i], o = typeof v === 'string' ? { text: v } : { ...v }, put = () => { list[i] = Object.keys(o).length === 1 && 'text' in o ? o.text : o; };
@@ -80,13 +80,14 @@ function table(v) {
   return [grid, el('div', { className: 'tools' }, button('Add row', 'Add row', () => { v.rows.push(Array(n).fill('')); changed(); drawForm(); }, { disabled: v.rows.length > 6 }), button('Add column', 'Add column', () => { v.headers.push('Title'); v.rows.forEach(r => r.push('')); changed(); drawForm(); }, { disabled: n > 5 }), button('Remove last column', 'Remove last column', () => { v.headers.pop(); v.rows.forEach(r => r.pop()); changed(); drawForm(); }, { disabled: n < 2 }))];
 }
 function drawForm() {
+  drawTime();
   const v = W.visual, f = $('w-form'); if (typeof v === 'string') return f.replaceChildren(...own());
   f.replaceChildren(...(v.type === 'table' ? table(v) : fields(v, features.schema[v.type]))); if (v.type === 'diagram') f.prepend(el('p', { className: 'muted', textContent: 'Position of a box: x from −5.5 (left) to 5.5 (right), y from −2.6 (bottom) to 2.3 (top).' }));
 }
 $('w-type').onchange = () => {
   const t = $('w-type').value; W.drafts[typeof W.visual === 'string' ? 'own' : W.visual.type] = [W.visual, W.source]; const back = W.drafts[t]; // changing the kind back brings the old content back
   if (back) [W.visual, W.source] = back; else if (t === 'own') { W.visual = S.editor.newName; W.source = S.editor.newMethod; } else { W.visual = { type: t, ...clone(START[t]) }; W.source = null; }
-  changed(); drawForm();
+  changed(); drawForm(); guard(findCues)();
 };
 
 // ---------- own animations ----------
@@ -98,8 +99,8 @@ function codeBox(value, oninput) {
 }
 function own() {
   const all = S.editor.used, n = all[W.visual] || 0, others = n - (S.editor.scene.visual === W.visual ? 1 : 0), name = el('select', {}, ...Object.keys(all).map(k => el('option', { value: k, textContent: k + (all[k] ? '' : ' (not used)') })), ...(S.editor.newName in all ? [] : [el('option', { value: S.editor.newName, textContent: 'New animation for this scene' })])); name.value = W.visual;
-  name.onchange = guard(async () => { const k = name.value; W.visual = k; W.source = k in all ? (await api(`/api/${W.course}/method/${k}`)).source : S.editor.newMethod; changed(); drawForm(); });
-  const code = codeBox(W.source || '', t => { W.source = t; changed(); }); code.rows = 16; code.setAttribute('aria-label', 'Python code of the animation');
+  name.onchange = guard(async () => { const k = name.value; W.visual = k; W.source = k in all ? (await api(`/api/${W.course}/method/${k}`)).source : S.editor.newMethod; changed(); drawForm(); await findCues(); });
+  const code = codeBox(W.source || '', t => { W.source = t; changed(); laterCues(); }); code.rows = 16; code.setAttribute('aria-label', 'Python code of the animation');
   return [el('label', {}, 'Which one ', name), ...(others > 0 ? [el('p', { className: 'note', textContent: `${others} other scene${others > 1 ? 's use' : ' uses'} this animation too. Changes to the code show up there as well.` })] : []), code,
     el('div', { className: 'tools' }, ...(W.file && W.visual === S.editor.scene.visual ? [button(`Open the whole file ${W.file} …`, 'Edit the whole file', guard(() => editFile(W.file)))] : []), el('span', { className: 'muted', textContent: 'Manim code. The guide for AI agents (menu “More”) lists all commands.' }))];
 }
@@ -115,12 +116,12 @@ async function saveWrite() {
   const w = W; if (!w?.dirty) return true; clearTimeout(later.t);
   try { S.editor = await api(`/api/${w.course}/save/${w.id}`, { method: 'POST', body: JSON.stringify(draft()) }); }
   catch (e) { if (e.body?.problems) { problem(e.body.problems.map(t => t.replace(`Scene ${w.id}: `, ''))); return false; } if (e.body?.conflict) { if (confirm(e.message + ' Load the other version and lose your changes here?')) { w.dirty = false; await reopen(); } return false; } throw e; }
-  W.dirty = false; S.stale = true; drawWrite(); await loadScenes(); return true;
+  for (const c of P.cut) c.pause = w.own.get(c.text); for (const [text, pause] of w.own) if (!P.cut.some(c => c.text === text)) P.cut.push({ text, pieces: [], pause }); // lines are matched by their text when the scene is opened again
+  dirty = true; await save(); W.dirty = false; S.stale = true; drawWrite(); await loadScenes(); return true;
 }
 async function leaveWrite() { if (!W?.dirty) return true; const ok = await saveWrite(); if (!ok) toast('This scene has problems. Correct them, or press “Discard changes”.', true); return ok; }
 async function reopen(id = S.id) { S.stale = true; if (W) W.dirty = false; W = null; outline = await api(`/api/${C.id}/outline`); await loadScenes(); await openScene(scenes.some(s => s.id === id) ? id : scenes[0].id); }
 async function change(op, body = {}) { return (await api(`/api/${C.id}/change/${op}`, { method: 'POST', body: JSON.stringify(body) })).open; }
-$('w-save').onclick = guard(saveWrite);
 $('w-revert').onclick = () => { W.dirty = false; W = null; drawWrite(); };
 $('w-title').oninput = () => { W.title = $('w-title').value; changed(); };
 $('w-voice').oninput = () => { W.voice = $('w-voice').value; changed(); later(); };
@@ -142,7 +143,7 @@ function ask(title, content, ok, action, remove) { // dialog with fields; stays 
 }
 const LANGUAGES = [['en', 'English'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['pt', 'Portuguese'], ['nl', 'Dutch'], ['pl', 'Polish'], ['tr', 'Turkish']];
 $('newcourse').onclick = guard(async () => {
-  if (C && !await leaveWrite()) return; await ask('New course', [field('Course title', 'title', '', { required: true, maxLength: 120 }), field('First episode', 'episode', '', { placeholder: 'First episode' }), field('Language', 'language', navigator.language.slice(0, 2) === 'de' ? 'de' : 'en', {}, LANGUAGES), field('Author', 'author', '', { placeholder: 'optional' })], 'Create course', async v => { const c = await api('/api/new', { method: 'POST', body: JSON.stringify(v) }); courses = await api('/api/courses'); empty(); tab = 'write'; await openCourse(c.id); toast('Course created. Start with the text of the first scene.'); });
+  await ask('New course', [field('Course title', 'title', '', { required: true, maxLength: 120 }), field('First episode', 'episode', '', { placeholder: 'First episode' }), field('Language', 'language', navigator.language.slice(0, 2) === 'de' ? 'de' : 'en', {}, LANGUAGES), field('Author', 'author', '', { placeholder: 'optional' })], 'Create course', async v => { const c = await api('/api/new', { method: 'POST', body: JSON.stringify(v) }); courses = await api('/api/courses'); tab = 'write'; await openCourse(c.id); toast('Course created. Start with the text of the first scene.'); });
 });
 $('newepisode').onclick = guard(async () => {
   if (!await leaveWrite()) return; const now = outline.chapters.find(c => c.episodes.some(e => e.id === $('episode').value)), chapter = field('Chapter', 'chapter', now?.id, {}, [...outline.chapters.map(c => [c.id, `${c.id} · ${c.title}`]), ['', 'New chapter …']]), fresh = field('Title of the new chapter', 'chapterTitle'); const show = () => { fresh.hidden = chapter.lastChild.value !== ''; fresh.lastChild.required = !fresh.hidden; }; chapter.lastChild.onchange = show; show();

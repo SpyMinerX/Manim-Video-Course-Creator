@@ -11,30 +11,29 @@ from pathlib import Path
 from urllib.parse import parse_qs
 SOURCE=Path(__file__).resolve().parent
 sys.path[:0]=[str(SOURCE.parent),str(SOURCE)]
-import audio, course, edit, jobs, paths, render, update
+import audio, course, edit, files, jobs, paths, render, update
 HERE=paths.HERE/'app'
 
-STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/update.js':('update.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
+STATIC={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/write.js':('write.js','text/javascript'),'/files.js':('files.js','text/javascript'),'/timeline.js':('timeline.js','text/javascript'),'/make.js':('make.js','text/javascript'),'/update.js':('update.js','text/javascript'),'/dsp.js':('dsp.js','text/javascript'),'/worklet.js':('worklet.js','text/javascript'),'/style.css':('style.css','text/css')}
 MAX_BODY=512*1024*1024
 LOCK=threading.Lock()
 TEMP=paths.long(tempfile.mkdtemp(prefix='recorder-')); atexit.register(shutil.rmtree,TEMP,True)  # full .course files on their way in and out
 SEEN=[time.time(),False]  # last sign of life of the page, page closed
+PICKED={}  # files the user picked in a dialog and has to answer a question about: {number: path}
 LISTENING={}  # the running recording: {session id: audio.Listener}
 
 def segments(s):
     """Sentences with a suggested pause after each (see course.sentences), scaled to the time left in the scene."""
-    segs=course.sentences(s.voice,s.animation,(s.course.meta if s.course else {}).get('wpm',130))
-    total=sum(g['pause'] for g in segs); slack=s.duration-sum(g['speech'] for g in segs)-course.LEAD_TAIL
+    return scaled(course.sentences(s.voice,s.animation,(s.course.meta if s.course else {}).get('wpm',130)),s.duration)
+def scaled(segs,duration):
+    total=sum(g['pause'] for g in segs); slack=duration-sum(g['speech'] for g in segs)-course.LEAD_TAIL
     scale=min(2.,max(.6,slack/total)) if total else 1
     for g in segs: g.update(pause=round(g['pause']*scale,1),speech=round(g['speech'],2))
     return segs
 
 def timing(voice,animation,wpm,duration=None):
-    """Estimated length of a text, and where each line starts as a fraction of the scene."""
-    segs=course.sentences(voice,animation,wpm); seconds=course.estimate(voice,animation,wpm); t=.3; starts=[]
-    for g in segs: starts.append(t); t+=g['speech']+g['pause']
-    end=max(t+.3,duration or 0) if duration is None or t>duration else t+.3
-    return {'seconds':seconds,'lines':[{'text':g['text'],'at':round(min(.95,a/end),3)} for g,a in zip(segs,starts)]}
+    """Estimated length of a text, and its lines with reading time and pause. The page places them (planOf in app.js)."""
+    seconds=course.estimate(voice,animation,wpm); return {'seconds':seconds,'lines':scaled(course.sentences(voice,animation,wpm),duration or seconds)}
 
 def takes_dir(s): return s.folder/'voiceover'/'takes'/s.id
 def take_files(s): return sorted(p.name for p in takes_dir(s).glob('take_*.wav'))
@@ -60,7 +59,13 @@ def summary(s):
     md=f'{s.folder}/scenes.md'; states={render.clip_state(s,q) for q in render.QUALITY}
     return {'id':s.id,'course':s.course.id,'title':s.title,'duration':s.duration,'episode':s.episode,'episodeTitle':episode_title(md,os.stat(md).st_mtime_ns),'chapter':chapter,'takes':len(take_files(s)),'voice':edit.voice_state(s),'clip':'ok' if 'ok' in states else 'old' if 'old' in states else 'none'}
 
-def course_info(c): return {'id':c.id,'title':c.meta.get('title') or c.id,'language':c.meta.get('language','de')}
+def course_info(c): d=files.linked(c); return {'id':c.id,'title':c.meta.get('title') or c.id,'language':c.meta.get('language','de'),'episodes':sum(1 for _ in c.videos.rglob('scenes.md')),'file':str(d['path']) if d else None}
+def opened(path,how=None,remember=True):
+    """Answer after a course file was read. Without remember the file is only a copy the browser sent."""
+    try:
+        with LOCK: c,notes,ours=files.load(path,how); remember and ours and files.link(c,path,course.is_full(path))
+    except files.Differs as e: return {'ask':str(e),'id':e.course.id,'title':e.course.meta.get('title') or e.course.id}
+    return {**course_info(c),'warnings':notes}
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'; disable_nagle_algorithm=True
@@ -111,6 +116,23 @@ class Handler(BaseHTTPRequestHandler):
         if left: p.unlink(); return self.error(400,'Incomplete upload')
         return p
 
+    def save_file(self,c,b):
+        """Into the file of the course, or into one the user picks ('as', or when there is none yet)."""
+        d=files.linked(c); full=b.get('full')
+        if b.get('as') or not d:
+            if full is None: return self.reply({'choose':True})
+            try: path=files.ask(True,f'{c.id}{"-full" if full else ""}.course',str(d['path'].parent) if d and d['path'].parent.is_dir() else None)
+            except files.NoDialog as e: return self.reply({'nodialog':str(e)})
+            if not path: return self.reply({'cancelled':True})
+        else:
+            path=d['path']; full=d['full']
+            if not path.parent.is_dir(): return self.reply({'choose':True,'gone':str(path)})
+            if path.is_file() and files.stat(path)!=d['stat'] and not b.get('force'): return self.reply({'changed':path.name})
+        try:
+            with LOCK: count=files.save(c,path,full)
+        except OSError as e: raise RuntimeError(f'“{path.name}” could not be written: {e.strerror or e}. The old file is unchanged, and your work is kept on this computer.') from None
+        return self.reply({**files.state(c),'count':count})
+
     def route(self):
         # Other web pages open in the browser must not be able to reach this server.
         allowed={f'{h}:{self.server.server_port}' for h in ('127.0.0.1','localhost')}
@@ -123,12 +145,22 @@ class Handler(BaseHTTPRequestHandler):
         if get and path=='/api/courses': return self.reply([course_info(c) for c in render.courses()])
         if path=='/api/courses' and self.command=='POST':  # a .course file; nothing in it is executed here
             if not (upload:=self.upload()): return
-            try:
-                with LOCK: c,warnings=render.import_course(upload,'update=1' in query)
+            try: return self.reply(opened(upload,(parse_qs(query).get('how') or [None])[0],False))
             except course.CourseError as e: return self.error(400,'This file cannot be loaded.',problems=e.problems)
-            except FileExistsError as e: return self.error(409,str(e))
             finally: upload.unlink(missing_ok=True)
-            return self.reply({**course_info(c),'warnings':warnings})
+        if path=='/api/open' and self.command=='POST':  # with the dialog of the system; "again": the answer to a question about that file
+            if not (body:=self.body()): return
+            b=json.loads(body)
+            if 'again' in b: found=PICKED.get(b['again'])
+            else:
+                try: found=files.ask()
+                except files.NoDialog as e: return self.reply({'nodialog':str(e)})
+            if not found: return self.reply({'cancelled':True})
+            try: r=opened(found,b.get('how'))
+            except course.CourseError as e: return self.error(400,'This file cannot be loaded.',problems=e.problems)
+            except OSError as e: raise RuntimeError(f'The file cannot be read: {e.strerror or e}') from None
+            if 'ask' in r: PICKED.clear(); key=str(time.time_ns()); PICKED[key]=found; r['again']=key
+            return self.reply(r)
         if get and path=='/api/features': return self.reply({**audio.features(),'app':paths.FROZEN,'workers':paths.workers(),'schema':{k:course.schema(v) for k,v in course.VISUALS.items()}})
         if get and path=='/api/ping': SEEN[:]=[time.time(),False]; return self.reply({'app':'video-course-creator'})
         if self.command=='POST' and path=='/api/bye': SEEN[1]=True; self.body(); return self.reply({'ok':True})
@@ -151,6 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         if get and m[2]=='scenes': return self.reply([summary(s) for s in render.load_scenes(False,c)])
         if get and m[2]=='file': return self.reply(render.export_course(c).encode(),ctype='application/octet-stream')
         if get and m[2]=='outline': return self.reply({**edit.outline(c),'trusted':edit.trusted(c)})
+        if get and m[2]=='file-state': return self.reply(files.state(c))
         if get and m[2]=='status': return self.reply(jobs.status(c,(parse_qs(query).get('q') or ['final'])[0]))
         if get and (n:=re.fullmatch(r'method/([a-z0-9_]+)',m[2])) and (x:=edit.methods(edit.doc(c)['python']).get(n[1])): return self.reply({'source':x['source'],'file':x['file']})
         if get and (n:=re.fullmatch(r'python/([a-z][a-z0-9_]*\.py)',m[2])) and (c.visuals/n[1]).is_file(): return self.reply({'text':(c.visuals/n[1]).read_text(encoding='utf-8')})
@@ -160,10 +193,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.command=='POST' and (n:=re.fullmatch(r'change/([a-z_]+)',m[2])):
             if not (body:=self.body()): return
             with LOCK: return self.reply({'open':edit.change(c,n[1],json.loads(body))})
-        if self.command=='POST' and m[2] in ('render','show','trust','estimate') or self.command=='POST' and (n:=re.fullmatch(r'(save|preview)/(\d\d_\d\d)',m[2])):
+        if self.command=='POST' and m[2] in ('render','show','trust','estimate','cues','save-file') or self.command=='POST' and (n:=re.fullmatch(r'(save|preview)/(\d\d_\d\d)',m[2])):
             if not (body:=self.body()): return
             b=json.loads(body)
             if m[2]=='estimate': return self.reply(timing(b['voice'],b['animation'],c.meta.get('wpm',150),b.get('duration')))
+            if m[2]=='cues': return self.reply(edit.cues(edit.doc(c)['python'],b['source']))
+            if m[2]=='save-file': return self.save_file(c,b)
             if m[2]=='trust': edit.trust(c); return self.reply({'ok':True})
             if m[2]=='show': return self.reply({'ok':show(c.out/b['quality']/b['episode'])})
             if m[2]!='render' and n[1]=='save':
