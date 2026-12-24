@@ -2,7 +2,7 @@
 
 Newest version first. Downloads are on the [Releases page](../../releases).
 
-## Next version
+## 1.3.0 – 2026-12-24
 - The app has its own window and does not need Chrome or Edge any more.
 - Menu bar with **File**, **Edit**, **View** and **Help**, with keys such as Ctrl+O, Ctrl+Shift+S and Ctrl+1 to Ctrl+4. *More* and *Save as …* moved there.
 - The app asks before it closes a course or the window without saving.
