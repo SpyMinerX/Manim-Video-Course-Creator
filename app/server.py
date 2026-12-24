@@ -139,7 +139,9 @@ class Handler(BaseHTTPRequestHandler):
         origin=self.headers.get('Origin')
         if self.headers.get('Host') not in allowed or (origin and origin.removeprefix('http://') not in allowed): return self.error(403,'Forbidden')
         path,_,query=self.path.partition('?'); get=self.command=='GET'
-        if get and path in STATIC: name,ctype=STATIC[path]; return self.reply((HERE/name).read_bytes(),ctype=ctype)
+        if get and path in STATIC:
+            if path=='/': update.OPENED.set()
+            name,ctype=STATIC[path]; return self.reply((HERE/name).read_bytes(),ctype=ctype)
         if get and path=='/guide.md': return self.reply((paths.HERE/'COURSE_FORMAT.md').read_bytes(),ctype='text/markdown')
         if get and path=='/example.course': return self.reply((paths.HERE/'examples/pendulum.course').read_bytes())
         if get and path=='/api/courses': return self.reply([course_info(c) for c in render.courses()])

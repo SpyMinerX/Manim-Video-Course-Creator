@@ -7,6 +7,7 @@ import paths
 REPO='SpyMinerX/Manim-Video-Course-Creator'; LATEST=f'https://api.github.com/repos/{REPO}/releases/latest'; FILES=f'https://github.com/{REPO}/releases/download/'
 DAY=86400; LOCK=threading.Lock()
 STATE={'state':'none','version':None,'progress':0,'error':None}  # none, available, downloading, ready, error
+OPENED=threading.Event()  # the page was opened: the program may have been running for hours
 FOUND={}  # name, url, size, sha256 of the installer of the newest release
 
 def version():
@@ -87,10 +88,13 @@ def install():
     subprocess.Popen(['open',str(target)]); return False
 
 def watch():
-    """At the start and once a day: look for a new version and load it, if the user has not switched that off."""
+    """At the start, once a day and when the window is opened again (OPENED), but not more often than every ten minutes: look
+    for a new version and load it, if the user has not switched that off."""
+    last=-DAY
     while True:
-        if settings()['auto']:
+        if time.monotonic()-last>600 and settings()['auto']:
+            last=time.monotonic()
             try:
                 if check(): download()
-            except Exception as e: print(f'Update check: {type(e).__name__}: {e}',file=sys.stderr)  # offline: try again tomorrow
-        time.sleep(DAY)
+            except Exception as e: print(f'Update check: {type(e).__name__}: {e}',file=sys.stderr)  # offline: try again later
+        OPENED.wait(DAY); OPENED.clear()

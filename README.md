@@ -20,7 +20,7 @@ Download the latest version from **[Releases](../../releases/latest)**. Python, 
 
 The app opens as a window of Chrome or Edge, or in your default browser if neither is installed. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
 
-**Updates:** the app looks for a new version at the start and once a day, downloads it from the Releases page and checks its checksum. A button at the top right installs it: on Windows the app restarts by itself, on macOS drag the new app to *Applications*. Switch the automatic download off under **More**. Nothing about you or your courses is sent.
+**Updates:** the app looks for a new version whenever you open it and once a day, downloads it from the Releases page and checks its checksum. A button at the top right installs it: on Windows the app restarts by itself, on macOS drag the new app to *Applications*. Switch the automatic download off under **More**. Nothing about you or your courses is sent.
 
 ## Open, save, close
 

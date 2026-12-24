@@ -35,5 +35,13 @@ class UpdateTest(unittest.TestCase):
         start.assert_not_called()
     def test_source_never_asks_github(self):
         with mock.patch.object(update,'version',return_value=None),mock.patch.object(update,'fetch') as f: self.assertFalse(update.check()); f.assert_not_called()
+    def test_opening_the_window_looks_again(self):
+        clock=[1e6]; waits=[]; steps=iter([5,5,700,None])  # seconds until the window is opened again
+        def wait(_):
+            waits.append(checks.call_count); s=next(steps)
+            if s is None: raise SystemExit
+            clock[0]+=s
+        with mock.patch.object(update,'settings',return_value={'auto':True}), mock.patch.object(update,'check',return_value=False) as checks, mock.patch.object(update.time,'monotonic',lambda:clock[0]), mock.patch.object(update,'OPENED',mock.Mock(wait=wait)), self.assertRaises(SystemExit): update.watch()
+        self.assertEqual(waits,[1,1,1,2])  # at the start, not again within ten minutes, then again
     def test_setting(self): self.assertTrue(update.settings()['auto']); update.set_auto(False); self.assertFalse(update.settings()['auto'])
 if __name__=='__main__': unittest.main()
