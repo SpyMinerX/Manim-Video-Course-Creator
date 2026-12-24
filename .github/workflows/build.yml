@@ -13,7 +13,17 @@ on:
 permissions:
   contents: read
 jobs:
+  branch:
+    name: Tag is on the release branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/release || { echo "::error::Merge main into release first and tag the release branch."; exit 1; }
   build:
+    needs: branch
     strategy:
       fail-fast: false
       matrix:

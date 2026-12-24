@@ -16,7 +16,7 @@ No animation code is needed: there are 11 ready-made animations (points, cards, 
 Download the latest version from **[Releases](../../releases/latest)**. Python, Manim, FFmpeg and LaTeX are included.
 
 - **Windows:** run `VideoCourseCreator-…-Windows-Setup.exe`. No administrator needed. The program is not signed, so Windows may warn: *More info → Run anyway*.
-- **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is not notarised, so allow it once under *System Settings → Privacy & Security → Open Anyway*.
+- **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is signed and notarised by Apple.
 
 The app opens as a window of Chrome or Edge, or in your default browser if neither is installed. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
 
@@ -98,7 +98,7 @@ python -m pip install -r packaging/requirements.txt
 python packaging/build.py --version 1.0.0          # also tests the result; Windows needs Inno Setup
 ```
 
-GitHub Actions does the same for Windows and both kinds of Mac ([build.yml](.github/workflows/build.yml)): a tag such as `v1.2.0` publishes a release, a manual run only builds.
+GitHub Actions does the same for Windows and both kinds of Mac ([build.yml](.github/workflows/build.yml)): a tag such as `v1.2.0` on the branch `release` publishes a version, a manual run only builds.
 
 ## Project layout
 
