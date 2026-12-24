@@ -203,4 +203,4 @@ Only when a drawing or a movement explains something that no built-in visual can
 5. `voice` contains no symbols, formulas or Markdown, and matches what appears on screen.
 6. All facts and calculations come from the script or have been checked.
 
-Then tell the user: load the file in the app with **Load …**.
+Then tell the user: open the file in the app with **Open a .course file …**.

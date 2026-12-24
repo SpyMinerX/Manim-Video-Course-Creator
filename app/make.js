@@ -11,7 +11,7 @@ async function startJob(body) {
   await poll.now(); return r.job;
 }
 const quick = guard(async () => { if (live) return; await startJob({ scenes: [S.id], quality: 'preview' }); toast('Rendering a draft of this scene. You can go on working.'); });
-$('quick').onclick = $('requick').onclick = quick; $('jobchip').onclick = guard(() => showTab('render'));
+$('quick').onclick = $('requick').onclick = quick; $('jobchip').onclick = guard(() => C && showTab('render'));
 $('makeall').onclick = guard(() => startJob({ episodes: outline.chapters.flatMap(c => c.episodes.map(e => e.id)) }));
 
 const word = { none: 'missing', old: 'outdated', ok: 'done' };
