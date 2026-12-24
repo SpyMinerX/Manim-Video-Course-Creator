@@ -73,10 +73,17 @@ class FullTest(Folder):
                     voice.parent.mkdir(parents=True,exist_ok=True); voice.write_bytes(b'theirs'); render.import_course(json.dumps(d),True); course.save_full(c,full); render.import_course(EXAMPLE,True); [p.unlink(missing_ok=True) for p in c.work.rglob('*.inputs')]; voice.write_bytes(b'mine')
                     with zipfile.ZipFile(full) as z: files={n:z.read(n) for n in z.namelist()}
                     with zipfile.ZipFile(full,'w') as z: [z.writestr(n,b'new '+n.rsplit('/',1)[1].encode() if n.endswith('.mp4') else b) for n,b in files.items()]
+                mine=render.load_scenes(True,c)[1]; m=render.mark_file(mine,'final'); m.parent.mkdir(parents=True,exist_ok=True); m.write_text(render.fingerprint(mine))  # rendered on this computer
                 render.import_course(full,True); s=render.load_scenes(True,c)
                 self.assertEqual(clips['01_01.mp4'].read_bytes(),b'new 01_01.mp4'); self.assertEqual(render.clip_state(s[0],'final'),'ok'); self.assertEqual(clips['01_02.mp4'].read_bytes(),b'my 01_02.mp4')
                 self.assertEqual(clips['01_complete.mp4'].read_bytes(),b'my 01_complete.mp4' if own else b'new 01_complete.mp4')
                 if own: self.assertEqual(voice.read_bytes(),b'mine')
+    def test_update_replaces_videos_of_an_earlier_file(self):
+        """The same script, rendered again by the author: videos from the first file are replaced, those rendered here and all takes stay."""
+        c,_=render.import_course(EXAMPLE); clips=[c.out/'final/01'/f'01_0{n}.mp4' for n in (1,2)]; clips[0].parent.mkdir(parents=True); full=self.root/'x.course'
+        take=c.videos/'01_oscillations/01_the_simple_pendulum/voiceover/takes/01_01/take_001.wav'; [p.write_bytes(b'second') for p in clips]; course.save_full(c,full)
+        [p.write_bytes(b'first') for p in clips]; take.parent.mkdir(parents=True); take.write_bytes(b'mine'); s=render.load_scenes(True,c)[1]; m=render.mark_file(s,'final'); m.parent.mkdir(parents=True,exist_ok=True); m.write_text(render.fingerprint(s))
+        render.import_course(full,True); self.assertEqual([p.read_bytes() for p in clips],[b'second',b'first']); self.assertEqual(take.read_bytes(),b'mine')
     def test_own_recordings_stay(self):
         full,e=self.make(); render.import_course(EXAMPLE); own=e/'voiceover/takes/01_01/take_001.wav'; own.parent.mkdir(parents=True); own.write_bytes(b'mine'); voice=e/'voiceover/01_01.mp3'; voice.write_bytes(b'mine')
         _,warnings=render.import_course(full,True); self.assertIn('3 recordings',warnings[0]); self.assertEqual([p.name for p in own.parent.iterdir()],['take_001.wav']); self.assertFalse((e/'voiceover/01_01.wav').exists())

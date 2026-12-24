@@ -86,6 +86,9 @@ jobs:
         run: python packaging/build.py --version "${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.0.0' }}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Install an update while the window is open
+        if: runner.os == 'Windows'
+        run: python packaging/smoke_update.py
       - name: Check the disk image
         if: runner.os == 'macOS'
         run: |

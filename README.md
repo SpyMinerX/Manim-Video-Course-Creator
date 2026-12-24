@@ -18,15 +18,16 @@ Download the latest version from **[Releases](../../releases/latest)**. Python, 
 - **Windows:** run `VideoCourseCreator-…-Windows-Setup.exe`. No administrator needed. The program is not signed, so Windows may warn: *More info → Run anyway*. If your antivirus program removes the app, restore it from the quarantine there, allow it and report it as a false alarm.
 - **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is signed and notarised by Apple.
 
-The app opens as a window of Chrome or Edge, or in your default browser if neither is installed. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
+The app has its own window. It uses the web view that belongs to the system (WebView2 on Windows, WebKit on macOS), no browser has to be installed. If the window cannot be shown, the app opens in the browser. With *View → Use the browser instead of this window* you can choose that yourself. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
 
-**Updates:** the app looks for a new version whenever you open it and once a day, downloads it from the Releases page and checks its checksum. A button at the top right installs it: on Windows the app restarts by itself, on macOS drag the new app to *Applications*. Switch the automatic download off under **More**. Nothing about you or your courses is sent.
+**Updates:** the app looks for a new version whenever you open it and once a day, downloads it from the Releases page and checks its checksum. A button at the top right installs it: on Windows the app restarts by itself, on macOS drag the new app to *Applications*. Switch the automatic download off in the menu **Help**. Nothing about you or your courses is sent.
 
 ## Open, save, close
 
 - The app starts with a page where you open a `.course` file, create a course or choose one that is on this computer. Nothing is opened by itself.
 - **Save** (Ctrl+S) writes the course to its file. The first time it asks for a place, and whether recordings and videos should be in the file.
-- **Close course** leads back to the start page. Your work is also kept in the folder `courses/`, even if you do not save the file.
+- **File → Save as …** writes it to another file.
+- **Close course** leads back to the start page. If the file does not have your last changes, the app asks before it closes the course or the window. Rendering goes on when the window is closed. Your work is also kept in the folder `courses/`, even if you do not save the file.
 - If a file has another version of a course than this computer, the app asks which one to use. Recordings stay in both cases.
 
 ## Writing
