@@ -23,7 +23,7 @@ def main():
         f=ask('/api/features'); print({k:f[k] for k in ('listen','app','workers')},{k:v for k,v in f.items() if k in ('clean','filter')},flush=True); assert f['app'] and f['listen'] is True and all(v is True for k,v in f.items() if k in ('clean','filter')),f
         target=home/'window.json'; subprocess.run([str(exe),'--check-window',str(target)],env=env,timeout=150)
         w=json.loads(target.read_text(encoding='utf-8')) if target.is_file() else {'error':'The window left no report'}; print('Window:',w,flush=True)
-        assert w.get('secure') and w.get('native') and w.get('start') and w.get('menu')==['File','Edit','View','Help'] and w.get('worklet')==48000 and isinstance(w.get('devices'),int),w  # there is no microphone on the build machine
+        assert w.get('secure') and w.get('native') and w.get('start') and w.get('menu')==['File','Edit','View','Settings','Help'] and w.get('worklet')==48000 and isinstance(w.get('devices'),int),w  # there is no microphone on the build machine
         ask('/api/courses',ask('/example.course')); t=time.time()
         s=ask('/api/pendulum/scene/01_02')['editor']; r=ask('/api/pendulum/preview/01_02',{'base':s['base'],'scene':s['scene'],'source':None,'still':True}); assert ask(r['url'])[:4]==b'\x89PNG'; print(f'Preview with a formula: {time.time()-t:.0f} s',flush=True); t=time.time()
         ask('/api/pendulum/render',{'quality':'preview','episodes':['01'],'lufs':-16,'encoder':'auto'})

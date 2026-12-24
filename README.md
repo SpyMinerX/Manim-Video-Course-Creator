@@ -18,9 +18,9 @@ Download the latest version from **[Releases](../../releases/latest)**. Python, 
 - **Windows:** run `VideoCourseCreator-…-Windows-Setup.exe`. No administrator needed. The program is not signed, so Windows may warn: *More info → Run anyway*. If your antivirus program removes the app, restore it from the quarantine there, allow it and report it as a false alarm.
 - **macOS 15 or newer:** open the `.dmg` for your chip (Apple Silicon or Intel) and drag the app to *Applications*. The app is signed and notarised by Apple.
 
-The app has its own window. It uses the web view that belongs to the system (WebView2 on Windows, WebKit on macOS), no browser has to be installed. If the window cannot be shown, the app opens in the browser. With *View → Use the browser instead of this window* you can choose that yourself. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
+The app has its own window. It uses the web view that belongs to the system (WebView2 on Windows, WebKit on macOS), no browser has to be installed. If the window cannot be shown, the app opens in the browser. With *Settings → Use the browser instead of this window* you can choose that yourself. Your courses are in the folder `Video Course Creator` in your home folder. Updating or removing the app does not touch them.
 
-**Updates:** the app looks for a new version whenever you open it and once a day, downloads it from the Releases page and checks its checksum. A button at the top right installs it: on Windows the app restarts by itself, on macOS drag the new app to *Applications*. Switch the automatic download off in the menu **Help**. Nothing about you or your courses is sent.
+**Updates:** the app looks for a new version whenever you open it and once a day, downloads it from the Releases page and checks its checksum. A button at the top right installs it: on Windows the app restarts by itself, on macOS drag the new app to *Applications*. Switch the automatic download off in the menu **Settings**. Nothing about you or your courses is sent.
 
 ## Open, save, close
 
@@ -35,7 +35,7 @@ The app has its own window. It uses the web view that belongs to the system (Web
 - Chapters, episodes, scenes and course settings are all in the window.
 - *Length follows the text* sets the duration of a scene from its text and your reading speed.
 - *Appears: with line 2* shows a part of the picture when that line is spoken.
-- **Timing:** drag the spoken lines and the parts of the picture to their time, or use the arrow keys. What belongs to a line moves with it; with Shift all later lines move too. The white line sets the end of the scene. In own animations the times in the code change.
+- **Timing:** drag the spoken lines and the parts of the picture to their time, or use the arrow keys. What belongs to a line moves with it; with Shift all later lines move too. Drag the first line to the right to let the animation go first. The other lines move along, with Shift only the first one moves. The white line sets the end of the scene. In own animations the times in the code change.
 - **Preview picture** shows the end of the scene, **Preview video** the whole scene. Both work before saving.
 - *Own animation (Python)* opens the Manim code of a scene. A course file from someone else that contains code asks once before it is run.
 - The symbols in the scene list show voice-over and video: outline = missing, green = done, yellow = the scene changed since. Changing a scene never deletes a recording, not even deleting the scene.
@@ -49,12 +49,12 @@ The app has its own window. It uses the web view that belongs to the system (Web
 
 ## Recording
 
-- Choose the microphone and channel. A two-channel interface such as a Focusrite appears as one device; "Input 1" and "Input 2" are its sockets. Recorded is 48 kHz, 24 bit, mono.
+- Choose the microphone and channel in the menu **Settings**, or with the button next to the level meter. A two-channel interface such as a Focusrite appears as one device; "Input 1" and "Input 2" are its sockets. Recorded is 48 kHz, 24 bit, mono.
 - **Space** starts after a countdown and goes to the next line, **↑** repeats a line, **Esc** stops. In German courses the teleprompter moves on by itself when a line has been read.
-- While recording only the video, the text and the time scale are shown. Under **View and options** you can put the text under or next to the video and change the sizes.
+- While recording only the video, the text and the time scale are shown. In the menu **View** you can put the text under or next to the video and change the sizes. If the first line starts later (*Timing* above), the text stays dimmed and counts down until it is your turn.
 - The time scale shows how long each line should take (Plan) and how long yours took (green as planned, blue faster, pink slower).
 - **Cut:** choose the best take per line, trim edges, select an "um" in the waveform and press Delete. Drag a line in the time scale to its place, or move it to its planned time with one click. Ctrl+Z undoes.
-- **Clean up** removes background noise, and in German courses also single key clicks. The original recording is kept.
+- **Clean up** (menu **Settings**) removes background noise, and in German courses also single key clicks. The original recording is kept.
 - **Save voice-over** writes the file that is used for the video. Recordings made elsewhere work too: put them at `courses/<id>/videos/…/voiceover/<scene id>.wav` (or FLAC, M4A, MP3).
 - Deleted takes are kept in the folder `deleted` next to the takes.
 

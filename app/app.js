@@ -54,8 +54,8 @@ const initMic = guard(async () => {
     const all = await listDevices(), pick = all.find(d => d.deviceId === store('device')) || all.find(d => /focusrite|scarlett|clarett/i.test(d.label))
       || all.find(d => d.deviceId === id || d.groupId === stream.getAudioTracks()[0].getSettings().groupId) || all[0];
     if (pick && pick.deviceId !== id) id = await openMic(pick.deviceId);
-    $('device').value = id;
-  } catch (e) { $('micnote').textContent = e.name === 'NotAllowedError' ? 'Microphone access is blocked. Allow it in the address bar, then reload.' : 'No microphone: ' + e.message; }
+    $('device').value = id; micName();
+  } catch (e) { $('micnote').textContent = e.name === 'NotAllowedError' ? appWindow() ? 'Microphone access is blocked. Allow it for this app in the privacy settings of your computer, then open the app again.' : 'Microphone access is blocked. Allow it in the address bar, then reload.' : 'No microphone: ' + e.message; }
 });
 const level = [{ peak: 0, hold: 0, at: 0, clip: 0 }, { peak: 0, hold: 0, at: 0, clip: 0 }]; let quietSince = null;
 function onBlock([a, b]) {
@@ -109,7 +109,7 @@ async function openScene(id) {
   if (S && !S.stale && tab === 'write' && !await leaveWrite()) return;
   stopPlay(); await save(); const s = await api(url('scene', id, C.id)); S = s; store('scene.' + C.id, id); buffers.clear();
   const old = s.project || {};
-  P = { takes: old.takes || [], cut: [], start: 0, lead: old.lead };
+  P = { takes: old.takes || [], cut: [], start: 0, lead: old.lead, wait: old.wait }; // wait: silence before the first line in the plan, lead: in the cut when it was moved there
   P.takes = P.takes.filter(t => s.files.includes(t.file));
   for (const f of s.files) if (!P.takes.some(t => t.file === f)) P.takes.push({ file: f, marks: [] }); // audio saved, but the page closed before the marks were
   // Lines are matched by their text, so takes survive edits elsewhere in the script.
@@ -128,44 +128,41 @@ async function openScene(id) {
   drawScript(); setLine(0); progress(0); drawScenes(); await showTab(tab);
 }
 function drawClip() {
-  const v = $('clip'), s = S; v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('clipold').hidden = !s.clipOld; $('cliplabel').hidden = !s.clip;
+  const v = $('clip'), s = S; v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('clipold').hidden = !s.clipOld;
   if (s.clip) v.src = url('clip', s.id) + '?v=' + s.clip; else v.removeAttribute('src'); $('noclipnote').textContent = s.animation;
 }
+const waitOf = () => P.wait ?? .3, leadOf = () => P.lead ?? waitOf();
 const pauseOf = i => P.cut[i].pause ?? S.segments[i].pause, gapOf = i => P.cut[i].gap ?? pauseOf(i); // pause in the plan, and in the cut when it was moved there
 function touch() { dirty = true; clearTimeout(touch.t); touch.t = setTimeout(guard(save), 400); }
 async function save() {
   clearTimeout(touch.t); if (!dirty || !S) return; dirty = false;
-  try { await api(url('project', S.id), { method: 'PUT', body: JSON.stringify({ takes: P.takes, cut: P.cut, lead: P.lead }) }); checkFile(); } catch (e) { dirty = true; throw e; }
+  try { await api(url('project', S.id), { method: 'PUT', body: JSON.stringify({ takes: P.takes, cut: P.cut, lead: P.lead, wait: P.wait }) }); checkFile(); } catch (e) { dirty = true; throw e; }
 }
 addEventListener('beforeunload', e => { if (live || dirty || W?.dirty || C && !file.saved && !appWindow()) { guard(save)(); e.preventDefault(); } });
 
 // ---------- teleprompter ----------
 function drawScript() {
-  const kids = [];
+  const kids = [], stepper = (cls, text, step) => { const label = el('span'), show = () => label.textContent = text(), go = d => { step(d); show(); touch(); drawScale(); drawPace(0); }; show(); return el('div', { className: 'pause ' + cls }, el('span', { className: 'track' }, el('b')), label, el('button', { textContent: '−', title: 'Shorter pause', onclick: () => go(-.2) }), el('button', { textContent: '+', title: 'Longer pause', onclick: () => go(.2) })); };
+  kids.push(stepper('wait', () => `Start after ${waitOf().toFixed(1)} s`, d => { P.wait = Math.max(0, Math.round((waitOf() + d) * 10) / 10); }));
   S.segments.forEach((g, i) => {
     const p = el('p', { className: 'line', onclick: () => live || setLine(i) }, el('span', { className: 'pace' }, el('i', {}, el('b')), el('span')));
     g.text.split(/([,;:–]\s)/).forEach(t => /^[,;:–]\s$/.test(t) ? p.append(t[0], el('span', { className: 'breath', textContent: t[0] === ',' ? '’ ' : '| ' })) : p.append(t));
     kids.push(p);
-    if (i < S.segments.length - 1) {
-      const label = el('span'), show = () => label.textContent = `${g.kind === 'think' ? 'Long pause' : g.kind === 'paragraph' ? 'Break' : 'Pause'} ${pauseOf(i).toFixed(1)} s`;
-      const step = d => { P.cut[i].pause = Math.max(0, Math.round((pauseOf(i) + d) * 10) / 10); show(); touch(); drawScale(); }; show();
-      const less = el('button', { textContent: '−', title: 'Shorter pause', onclick: () => step(-.2) }), more = el('button', { textContent: '+', title: 'Longer pause', onclick: () => step(.2) });
-      kids.push(el('div', { className: 'pause ' + g.kind }, el('span', { className: 'track' }, el('b')), label, less, more));
-    }
+    if (i < S.segments.length - 1) kids.push(stepper(g.kind, () => `${g.kind === 'think' ? 'Long pause' : g.kind === 'paragraph' ? 'Break' : 'Pause'} ${pauseOf(i).toFixed(1)} s`, d => { P.cut[i].pause = Math.max(0, Math.round((pauseOf(i) + d) * 10) / 10); }));
   });
   $('script').replaceChildren(...kids); fitText();
 }
 // The line that is read must be visible as a whole: smaller text if a line is too long for the space under or next to the video
 function fitText() {
   const box = $('prompter'), room = box.clientHeight - 34; if (tab !== 'record' || !S || room < 60) return; let size = +$('size').value; const set = () => document.body.style.setProperty('--size', size + 'px'), longest = () => Math.max(...[...$('script').querySelectorAll('.line')].map(l => l.offsetHeight - (l.querySelector('.pace').offsetHeight || 0)));
-  set(); while (size > 20 && longest() > room) { size -= 2; set(); } const l = $('script').querySelector('.line.now'); if (l) box.scrollTop = l.offsetTop - 6;
+  set(); while (size > 20 && longest() > room) { size -= 2; set(); } const l = $('script').querySelector('.line.now'); if (l) box.scrollTop = P.start || live ? l.offsetTop - 6 : 0;
 }
 new ResizeObserver(() => fitText()).observe($('prompter'));
 function setLine(i) {
   P.start = i; const lines = $('script').querySelectorAll('.line');
   lines.forEach((l, k) => l.className = 'line' + (k === i ? ' now' : k < i ? ' past' : ''));
   $('script').querySelectorAll('.pause .track b').forEach(b => b.style.width = 0);
-  const box = $('prompter'), l = lines[i]; if (l) box.scrollTo({ top: l.offsetTop - 6, behavior: 'smooth' });
+  const box = $('prompter'), l = lines[i]; if (l) box.scrollTo({ top: i || live ? l.offsetTop - 6 : 0, behavior: 'smooth' });
   if (!live) hint(); drawScale(); drawPace(0);
 }
 const key = k => `<kbd>${k}</kbd>`;
@@ -174,14 +171,14 @@ function progress(t) { $('elapsed').textContent = clock(t); $('time').classList.
 
 // ---------- time scale: how long each line should take, and how long it took ----------
 // Plan: estimated reading times stretched so that lines and pauses fill the scene, because the animation is timed to that.
-function planOf(lines, gaps, duration) {
+function planOf(lines, gaps, duration, wait = .3) { // wait: time before the first line, for example until the animation has shown something
   const n = lines.length, speech = lines.reduce((t, g) => t + g.speech, 0), pauses = gaps.reduce((t, p, i) => t + (i < n - 1 ? p : 0), 0);
-  const f = Math.max(.75, Math.min(1.35, (duration - .6 - pauses) / speech)); let t = .3;
+  const f = Math.max(.75, Math.min(1.35, (duration - .3 - wait - pauses) / speech)); let t = wait;
   return lines.map((g, i) => { const r = { start: t, end: t + g.speech * f }; t = r.end + gaps[i]; return r; });
 }
-const planLines = () => planOf(S.segments, S.segments.map((_, i) => pauseOf(i)), S.duration);
+const planLines = () => planOf(S.segments, S.segments.map((_, i) => pauseOf(i)), S.duration, waitOf());
 const pieceTime = c => c.pieces.reduce((t, p) => t + p.end - p.start, 0) - .01 * Math.max(0, c.pieces.length - 1);
-function cutLines() { let t = P.lead ?? .3; return P.cut.map((c, i) => { if (!c.pieces.length) return null; const r = { start: t, end: t + pieceTime(c) }; t = r.end + gapOf(i); return r; }); }
+function cutLines() { let t = leadOf(); return P.cut.map((c, i) => { if (!c.pieces.length) return null; const r = { start: t, end: t + pieceTime(c) }; t = r.end + gapOf(i); return r; }); }
 const pace = (took, plan) => took > plan * 1.15 + .2 ? 'long' : took < plan * .8 - .2 ? 'short' : '';
 const ticks = (span, pct) => { const step = [1, 2, 5, 10, 15, 30].find(s => span / s <= 14) || 60; return Array.from({ length: Math.ceil(span / step) }, (_, i) => { const e = el('span', { textContent: i * step + (i ? '' : ' s') }); e.style.left = pct(i * step); return e; }); };
 const sceneNow = () => live.offset + now() - live.zero; // position in the video while recording
@@ -198,7 +195,8 @@ function drawScale() {
 }
 function drawPace(t) { // bar under the current line: fills at the planned speed
   const r = planLines()[P.start], e = $('script').querySelector('.line.now .pace'); if (!e) return; const d = r.end - r.start;
-  e.querySelector('b').style.width = Math.max(0, Math.min(100, t / d * 100)) + '%'; e.classList.toggle('long', t > d * 1.15 + .2); e.lastChild.textContent = (live?.armed ? Math.max(0, t).toFixed(1) + ' / ' : 'about ') + d.toFixed(1) + ' s';
+  const early = !!live?.armed && !live.line && t < -.05; e.parentElement.classList.toggle('early', early); // the picture goes first: not yet
+  e.querySelector('b').style.width = Math.max(0, Math.min(100, t / d * 100)) + '%'; e.classList.toggle('long', t > d * 1.15 + .2); e.lastChild.textContent = early ? `Wait ${(-t).toFixed(1)} s` : (live?.armed ? Math.max(0, t).toFixed(1) + ' / ' : 'about ') + d.toFixed(1) + ' s';
 }
 function drawDelay() { // compared with the video: the lines read so far, and the current one once it is overdue
   const e = $('pace'); if (!live?.armed) { e.textContent = ''; return; }
@@ -227,7 +225,7 @@ const record = guard(async () => {
       await new Promise(r => setTimeout(r, 1000));
       if (record.cancel) { live = null; return; }
     }
-    live.armed = true; live.since = now(); live.zero = live.since; live.done = []; live.offset = live.lineAt = line ? planLines()[line].start : 0; drawScale();
+    live.armed = true; live.since = now(); live.zero = live.since; live.done = []; live.offset = live.lineAt = line ? planLines()[line].start : 0; if (!line && waitOf() > .35) live.lineAt = waitOf(); drawScale();
     if ($('playclip').checked) playClip(live.offset);
     $('rec').textContent = 'Stop'; $('redo').disabled = $('discard').disabled = false; $('discard').textContent = 'Discard take'; hint();
   } finally { record.busy = record.cancel = false; $('count').hidden = true; if (!live) { document.body.classList.remove('recording'); pauseJobs(false); } }
@@ -312,7 +310,7 @@ async function cutAudio() {
   const used = S.segments.map((g, i) => i).filter(i => P.cut[i].pieces.length); if (!used.length) throw new Error('Nothing recorded yet.');
   const lines = []; for (const i of used) lines.push({ pause: gapOf(i), pieces: await Promise.all(P.cut[i].pieces.map(async p => ({ ...p, ref: p, x: await samples(p.file) }))) });
   const tone = $('tone').checked ? DSP.roomTone(lines[0].pieces[0].x) : null;
-  return { ...DSP.renderCut(lines, { tone, lead: P.lead ?? .3 }), used };
+  return { ...DSP.renderCut(lines, { tone, lead: leadOf() }), used };
 }
 const cutLength = () => (cutLines().filter(Boolean).at(-1)?.end || 0) + .3;
 async function drawEdit() {
@@ -461,8 +459,8 @@ async function openCourse(id) {
   stopPlay(); await save(); C = courses.find(c => c.id === id); store('used.' + id, Date.now()); sessionStorage.setItem('course', id); document.body.classList.remove('start'); $('start').hidden = true; outline = await api(`/api/${C.id}/outline`);
   $('coursetitle').textContent = C.title; file = { name: C.file && C.file.split(/[\\/]/).at(-1), path: C.file, saved: true }; drawFile(); document.title = C.title + ' · Video Course Creator';
   for (const x of ['animation', 'script', 'lines']) $(x).lang = C.language;
-  $('auto').disabled = !listens(); $('auto').checked = listens() && store('auto') !== '0'; $('autonote').hidden = listens();
-  $('autonote').textContent = features.listen !== true ? 'Needs speech recognition. ' + features.listen : 'Only works for German. Press Space after each line.';
+  $('auto').disabled = !listens(); $('auto').checked = listens() && store('auto') !== '0'; 
+  $('auto').title = listens() ? '' : features.listen !== true ? 'Needs speech recognition. ' + features.listen : 'Only works for German. Press Space after each line.';
   await loadScenes(true);
 }
 function report(title, note, list, log) {
@@ -487,17 +485,17 @@ $('tab-record').onclick = guard(() => showTab('record')); $('tab-cut').onclick =
 $('rec').onclick = () => { $('rec').blur(); live || record.busy ? stop() : record(); }; $('redo').onclick = () => { $('redo').blur(); redo(); };
 $('discard').onclick = guard(async () => { $('discard').blur(); if (live) await stop('discard'); else if (last && !stop.busy) await removeTake(last); });
 $('episode').onchange = guard(async () => { if (live) { $('episode').value = S.episode; return; } if (!await leaveWrite()) { $('episode').value = S.episode; return; } if (tab === 'render') { drawScenes(); return; } await openScene(scenes.find(s => s.episode === $('episode').value).id); });
-$('device').onchange = guard(async () => { if (live) return; const id = $('device').value; await openMic(id); store('device', id); });
-$('channel').value = store('channel') || '0'; $('channel').onchange = () => store('channel', $('channel').value);
+const micName = () => { $('micpick').textContent = `${$('device').selectedOptions[0]?.textContent || 'No microphone'} · ${$('channel').selectedOptions[0].textContent}`; };
+$('device').onchange = guard(async () => { if (live) return; const id = $('device').value; await openMic(id); store('device', id); micName(); });
+$('channel').value = store('channel') || '0'; $('channel').onchange = () => { store('channel', $('channel').value); micName(); }; $('micpick').onclick = () => openMenu('Settings', true);
 $('size').value = store('size') || 46; $('size').oninput = () => { store('size', $('size').value); fitText(); };
 $('place').value = store('place') || 'under'; $('video').value = store('video') || 55; // the text is under or next to the video, and how much room the video gets
 const place = () => { const w = $('work'), v = +$('video').value; w.dataset.place = $('place').value; w.style.setProperty('--video', `minmax(0,${v}fr)`); w.style.setProperty('--text', `minmax(0,${100 - v}fr)`); store('place', $('place').value); store('video', v); fitText(); }; $('place').onchange = $('video').oninput = place; place();
-const options = open => { $('side').classList.toggle('open', open); $('options').setAttribute('aria-expanded', open); }; $('options').onclick = () => options(!$('side').classList.contains('open')); addEventListener('pointerdown', e => { if (!e.target.closest('#side,#options')) options(false); });
 $('mirror').checked = store('mirror') === '1'; const mirror = () => { document.body.classList.toggle('mirror', $('mirror').checked); store('mirror', $('mirror').checked ? '1' : '0'); }; $('mirror').onchange = mirror; mirror();
 $('auto').onchange = () => store('auto', $('auto').checked ? '1' : '0');
-$('clean').value = store('clean') || 'full'; $('clean').onchange = guard(async () => { store('clean', $('clean').value); stopPlay(); if ($('clean').value !== 'off' && P.takes.length) toast('Cleaning up …'); await drawEdit(); });
+$('clean').value = store('clean') || 'full'; $('clean').onchange = guard(async () => { store('clean', $('clean').value); if (tab !== 'cut' || !S) return; stopPlay(); if ($('clean').value !== 'off' && P.takes.length) toast('Cleaning up …'); await drawEdit(); });
 $('tone').checked = store('tone') !== '0'; $('tone').onchange = () => store('tone', $('tone').checked ? '1' : '0');
-navigator.mediaDevices?.addEventListener('devicechange', guard(async () => { if (live) return; const keep = $('device').value, all = await listDevices(); if (all.some(d => d.deviceId === keep)) $('device').value = keep; else await initMic(); }));
+navigator.mediaDevices?.addEventListener('devicechange', guard(async () => { if (live) return; const keep = $('device').value, all = await listDevices(); if (all.some(d => d.deviceId === keep)) $('device').value = keep; else await initMic(); micName(); }));
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || !S) return;
   if (tab === 'write' || tab === 'render') return;
@@ -522,13 +520,13 @@ addEventListener('resize', () => tab === 'cut' && drawWave());
   drawPlayhead(); drawScaleHead(); drawTimeHead();
   if (live?.armed) {
     progress(sceneNow()); drawPace(sceneNow() - live.lineAt); drawDelay(); const p = live.pauseAt;
-    if (p) { const f = (now() - p.t) / Math.max(.1, pauseOf(p.line)), b = $('script').querySelectorAll('.pause .track b')[p.line]; if (b) b.style.width = Math.min(100, f * 100) + '%'; if (f >= 1) live.pauseAt = null; }
+    if (p) { const f = (now() - p.t) / Math.max(.1, pauseOf(p.line)), b = $('script').querySelectorAll('.pause:not(.wait) .track b')[p.line]; if (b) b.style.width = Math.min(100, f * 100) + '%'; if (f >= 1) live.pauseAt = null; }
   }
   if (playing?.lines) { const t = ctx.currentTime - playing.t0, k = playing.lines.findIndex(l => t >= l.start && t < l.end); document.querySelectorAll('.row').forEach((r, i) => r.classList.toggle('playing', k >= 0 && playing.used[k] === i)); }
   requestAnimationFrame(frame);
 })();
 addEventListener('DOMContentLoaded', guard(async () => { // all scripts are there
   features = await api('/api/features'); tab = ['record', 'cut', 'render'].includes(store('tab')) ? store('tab') : 'write'; document.querySelectorAll('[data-for]').forEach(e => e.hidden = true);
-  if (features.clean !== true) { $('clean').value = 'off'; $('clean').disabled = true; $('clean').parentElement.title = features.clean; }
+  if (features.clean !== true) { $('clean').value = 'off'; $('clean').disabled = true; $('clean').title = features.clean; }
   courses = await api('/api/courses'); const again = sessionStorage.getItem('course'); // only after a reload of the page, never at the start of the program
   if (courses.some(c => c.id === again)) await openCourse(again); else await showStart(); poll(); }));

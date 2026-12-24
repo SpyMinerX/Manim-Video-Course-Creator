@@ -11,7 +11,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 
 function drawWrite() {
   const e = S.editor, s = e.scene; if (W?.dirty && W.id === s.id && W.course === S.course) return;
-  W = { id: s.id, course: S.course, base: e.base, title: s.title, voice: s.voice, animation: s.animation, duration: s.duration, visual: clone(s.visual), source: e.source, file: e.file, dirty: false, lines: [], drafts: {}, cues: null, own: new Map(P.cut.filter(c => c.pause != null).map(c => [c.text, c.pause])) }; // own: pauses set by hand
+  W = { id: s.id, course: S.course, base: e.base, title: s.title, voice: s.voice, animation: s.animation, duration: s.duration, visual: clone(s.visual), source: e.source, file: e.file, dirty: false, lines: [], drafts: {}, cues: null, wait: P.wait, own: new Map(P.cut.filter(c => c.pause != null).map(c => [c.text, c.pause])) }; // own: pauses set by hand
   $('w-title').value = W.title; $('w-voice').value = W.voice; $('w-notes').value = W.animation; $('w-duration').value = W.duration; $('w-auto').checked = false; W.first = true;
   $('w-type').replaceChildren(...Object.entries(TYPES).map(([value, textContent]) => el('option', { value, textContent })), el('option', { value: 'own', textContent: 'Own animation (Python)' }));
   $('w-type').value = typeof W.visual === 'string' ? 'own' : W.visual.type; for (const x of ['title', 'voice', 'notes']) $('w-' + x).lang = C.language;
@@ -23,9 +23,10 @@ function changed() { dirtyMark(true); if (!previewing && $('w-none').hidden) $('
 function problem(list) { const p = $('w-error'); p.hidden = !list; p.replaceChildren(...(list || []).flatMap((t, i) => i ? [el('br'), t] : [t])); if (list) p.scrollIntoView({ block: 'nearest' }); }
 
 // Length of the text, and the lines that parts of the picture can appear with
+const extra = w => Math.max(0, Math.round((w.wait ?? .3) - .3)); // the wait before the first line makes the scene longer
 async function timing() {
   const w = W, auto = $('w-auto').checked, r = await api(`/api/${w.course}/estimate`, { method: 'POST', body: JSON.stringify({ voice: w.voice, animation: w.animation, duration: auto ? null : w.duration }) }); if (W !== w) return;
-  if (w.first) { w.first = false; $('w-auto').checked = w.duration === r.seconds; } const now = $('w-auto').checked;
+  r.seconds += extra(w); if (w.first) { w.first = false; $('w-auto').checked = w.duration === r.seconds; } const now = $('w-auto').checked;
   if (now) { w.duration = r.seconds; $('w-duration').value = r.seconds; } $('w-duration').disabled = now;
   const words = w.voice.split(/\s+/).filter(Boolean).length, n = r.lines.length, over = !now && r.seconds > w.duration * 1.15;
   $('w-count').textContent = `${n} line${n === 1 ? '' : 's'} · ${words} words · about ${r.seconds} s to read` + (over ? `, longer than the ${w.duration} s of the scene` : ''); $('w-count').classList.toggle('over', over);
@@ -111,12 +112,12 @@ async function editFile(name) {
 }
 
 // ---------- saving ----------
-const draft = () => ({ base: W.base, scene: { title: W.title, voice: W.voice, animation: W.animation, visual: W.visual, duration: $('w-auto').checked ? null : W.duration }, source: typeof W.visual === 'string' ? W.source : null });
+const draft = () => ({ base: W.base, scene: { title: W.title, voice: W.voice, animation: W.animation, visual: W.visual, duration: $('w-auto').checked && !extra(W) ? null : W.duration }, source: typeof W.visual === 'string' ? W.source : null });
 async function saveWrite() {
   const w = W; if (!w?.dirty) return true; clearTimeout(later.t);
   try { S.editor = await api(`/api/${w.course}/save/${w.id}`, { method: 'POST', body: JSON.stringify(draft()) }); }
   catch (e) { if (e.body?.problems) { problem(e.body.problems.map(t => t.replace(`Scene ${w.id}: `, ''))); return false; } if (e.body?.conflict) { if (confirm(e.message + ' Load the other version and lose your changes here?')) { w.dirty = false; await reopen(); } return false; } throw e; }
-  for (const c of P.cut) c.pause = w.own.get(c.text); for (const [text, pause] of w.own) if (!P.cut.some(c => c.text === text)) P.cut.push({ text, pieces: [], pause }); // lines are matched by their text when the scene is opened again
+  P.wait = w.wait; for (const c of P.cut) c.pause = w.own.get(c.text); for (const [text, pause] of w.own) if (!P.cut.some(c => c.text === text)) P.cut.push({ text, pieces: [], pause }); // lines are matched by their text when the scene is opened again
   dirty = true; await save(); W.dirty = false; S.stale = true; drawWrite(); await loadScenes(); return true;
 }
 async function leaveWrite() { if (!W?.dirty) return true; const ok = await saveWrite(); if (!ok) toast('This scene has problems. Correct them, or press “Discard changes”.', true); return ok; }
