@@ -330,14 +330,14 @@ def save_full(c,path):
     finally: tmp.unlink(missing_ok=True)
     return len(files)
 
-def restore_media(c,path):
+def restore_media(c,path,loose=()):
     """Recordings and videos of a full file -> folders of the loaded course. What is already there stays as it is; takes
-    belong together with their cut, so a scene that has takes keeps all of its own. Only videos of scenes that this version
-    changed are replaced: they show the old script. Returns notes for the user."""
+    belong together with their cut, so a scene that has takes keeps all of its own. Only videos are replaced: of scenes that this
+    version changed (they show the old script), and those in loose, which came from an earlier file themselves. Returns notes for the user."""
     import render
     scenes={s.id:s for s in render.load_scenes(False,c)}; new=kept=0
     has_takes={i for i,s in scenes.items() if any((s.folder/'voiceover/takes'/i).glob('take_*.wav'))}; has_voice={i for i,s in scenes.items() if s.audio}
-    old={(q,i) for q in render.QUALITY for i,s in scenes.items() if render.clip_state(s,q)=='old'}; own=set()  # own: episodes with recordings that are not in the file
+    old={(q,i) for q in render.QUALITY for i,s in scenes.items() if render.clip_state(s,q)=='old'}|set(loose); own=set()  # own: episodes with recordings that are not in the file
     with zipfile.ZipFile(path) as z:
         infos=[i for i in z.infolist() if i.filename!='course.json']; need=sum(i.file_size for i in infos)
         if need>shutil.disk_usage(c.base).free-200*1024*1024: raise CourseError([f'Not enough disk space: the recordings and videos need {need/1e9:.1f} GB.'])

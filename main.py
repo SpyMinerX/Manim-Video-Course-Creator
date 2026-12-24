@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Start the app: python main.py
 
-Opens the window (Edge or Chrome without browser bars, else the default browser). The same program also runs Manim for
+Opens the window of the app (app/window.py), or the browser if the system has no web view. The same program also runs Manim for
 the renderer: main.py --manim <arguments of manim>."""
 import sys
 

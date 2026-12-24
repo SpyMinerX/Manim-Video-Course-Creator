@@ -60,13 +60,17 @@ async function download(c, full) { // no dialog available: hand the file to the 
   if (!full) { const a = el('a', { href: `/api/${c.id}/file`, download: c.id + '.course' }); return a.click(); }
   const r = await api(`/api/${c.id}/full`, { method: 'POST', body: '{}' }); el('a', { href: `/api/${c.id}/full/${r.file}`, download: c.id + '-full.course' }).click(); toast('The download has started.');
 }
-async function closeCourse() {
-  if (live || stop.busy || record.busy) return toast('Stop the recording first.', true); if (saving) return toast('The file is still being saved.', true); if (!C || !await leaveWrite()) return; await save();
-  const f = await api(`/api/${C.id}/file-state`); if (f.name && !f.saved) {
-    const how = await askUser(`Save the changes in “${f.name}”?`, 'The file does not have your last changes yet. They are kept on this computer in any case.', [['Save and close', 'save', 'primary'], ['Close without saving the file', 'close'], ['Cancel', null]]); if (!how || how === 'save' && !await saveFile()) return;
-  }
+// Before the course is closed: true if nothing is open that the user still wants to save
+async function mayClose() {
+  if (!C) return true; if (!await leaveWrite()) return false; await save(); const f = await api(`/api/${C.id}/file-state`); if (f.saved) return true;
+  const how = await askUser(f.name ? `Save the changes in “${f.name}”?` : `“${C.title}” is not saved as a file yet`, [f.name ? 'The file does not have your last changes yet.' : 'With a file you have a copy that you can move to another computer.', 'Your work is kept on this computer in any case.'],
+    [[f.name ? 'Save' : 'Save as …', 'save', 'primary'], ...(f.name ? [['Save as …', 'as']] : []), ['Close without saving', 'close'], ['Cancel', null]]);
+  return how === 'close' || !!how && saveFile(how === 'as');
+}
+async function closeCourse() { // true if no course is open any more
+  if (live || stop.busy || record.busy) return toast('Stop the recording first.', true); if (saving) return toast('The file is still being saved.', true); if (!C || !await mayClose()) return;
   stopPlay(); stopPreview(); stream?.getTracks().forEach(t => t.stop()); source?.disconnect(); node?.disconnect(); stream = source = node = null; showTab.mic = false;
   for (const v of [$('clip'), $('w-video')]) { v.pause(); v.removeAttribute('src'); v.load(); } clearTimeout(checkFile.t); clearTimeout(later.t); buffers.clear(); drawWrite.shown = null;
-  C = S = P = W = outline = null; scenes = []; file = { name: null }; sessionStorage.removeItem('course'); await showStart();
+  C = S = P = W = outline = null; scenes = []; file = { name: null }; sessionStorage.removeItem('course'); await showStart(); return true;
 }
-$('save').onclick = guard(() => saveFile()); $('saveas').onclick = guard(() => saveFile(true)); $('close').onclick = guard(closeCourse);
+$('save').onclick = guard(() => saveFile()); $('close').onclick = guard(closeCourse);

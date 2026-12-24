@@ -137,7 +137,7 @@ async function save() {
   clearTimeout(touch.t); if (!dirty || !S) return; dirty = false;
   try { await api(url('project', S.id), { method: 'PUT', body: JSON.stringify({ takes: P.takes, cut: P.cut, lead: P.lead }) }); checkFile(); } catch (e) { dirty = true; throw e; }
 }
-addEventListener('beforeunload', e => { if (live || dirty || W?.dirty) { guard(save)(); e.preventDefault(); } });
+addEventListener('beforeunload', e => { if (live || dirty || W?.dirty || C && !file.saved && !appWindow()) { guard(save)(); e.preventDefault(); } });
 
 // ---------- teleprompter ----------
 function drawScript() {
@@ -469,9 +469,6 @@ function report(title, note, list, log) {
   const d = $('report'); d.querySelector('h1').textContent = title; d.querySelector('p').textContent = note; d.querySelector('ul').replaceChildren(...list.map(t => el('li', { textContent: t }))); d.querySelector('pre').hidden = !log; d.querySelector('pre').textContent = log || '';
   $('copyreport').onclick = guard(async () => { await navigator.clipboard.writeText(title + '\n' + list.map(t => '- ' + t).join('\n') + (log ? '\n\n' + log : '')); toast('Copied.'); }); d.showModal();
 }
-$('more').onclick = () => { const open = $('coursemenu').hidden; $('coursemenu').hidden = !open; $('more').setAttribute('aria-expanded', open); };
-$('guide').onclick = guard(async () => { await navigator.clipboard.writeText(await (await fetch('/guide.md')).text()); toast('Guide copied. Paste it into your agent and add your script.'); });
-$('startguide').onclick = () => $('guide').click();
 $('closereport').onclick = () => $('report').close();
 
 // ---------- controls ----------
@@ -502,7 +499,6 @@ $('clean').value = store('clean') || 'full'; $('clean').onchange = guard(async (
 $('tone').checked = store('tone') !== '0'; $('tone').onchange = () => store('tone', $('tone').checked ? '1' : '0');
 navigator.mediaDevices?.addEventListener('devicechange', guard(async () => { if (live) return; const keep = $('device').value, all = await listDevices(); if (all.some(d => d.deviceId === keep)) $('device').value = keep; else await initMic(); }));
 addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (C && !document.querySelector('dialog[open]')) $('save').click(); return; }
   if (document.querySelector('dialog[open]') || !S) return;
   if (tab === 'write' || tab === 'render') return;
   const running = live || record.busy; if (e.repeat && running) { if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault(); return; }

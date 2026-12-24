@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="menubar" role="menubar" aria-label="Menu"></div>
 <header>
   <div id="steps" role="tablist" aria-label="Steps">
     <button id="tab-write" role="tab"><b>1</b> Write</button><button id="tab-record" role="tab"><b>2</b> Record</button><button id="tab-cut" role="tab"><b>3</b> Cut</button><button id="tab-render" role="tab"><b>4</b> Render</button>
@@ -16,8 +17,6 @@
 </header>
 <nav>
   <div id="courseinfo"><strong id="coursetitle"></strong><span id="filename" class="muted"></span></div>
-  <div class="tools"><button id="saveas">Save as …</button><button id="more" aria-expanded="false" aria-controls="coursemenu">More</button></div>
-  <div id="coursemenu" hidden><button id="settings">Course settings …</button><button id="guide">Copy guide for an AI agent</button><p class="muted">The guide tells an AI agent how to write a course file from your script.</p><div id="updates" hidden><p id="version"></p><button id="checkupdate">Check for updates</button><label class="check"><input type="checkbox" id="autoupdate"> Download updates automatically</label></div></div>
   <label>Episode <select id="episode"></select></label>
   <div class="tools"><button id="newepisode">New …</button><button id="editepisode">Edit …</button></div>
   <ul id="scenes"></ul>
@@ -122,6 +121,6 @@
 <dialog id="ask"><form method="dialog"><h1></h1><div class="fields"></div><div class="buttons"><button type="button" class="delete" hidden></button><span class="fill"></span><button type="button" class="cancel">Cancel</button><button class="primary ok"></button></div></form></dialog>
 <dialog id="report"><h1></h1><p class="muted"></p><ul></ul><pre hidden></pre><div><button id="copyreport">Copy</button><button id="closereport" class="primary">Close</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
-<script src="/dsp.js"></script><script src="/app.js"></script><script src="/timeline.js"></script><script src="/files.js"></script><script src="/write.js"></script><script src="/make.js"></script><script src="/update.js"></script>
+<script src="/dsp.js"></script><script src="/app.js"></script><script src="/timeline.js"></script><script src="/files.js"></script><script src="/menu.js"></script><script src="/write.js"></script><script src="/make.js"></script><script src="/update.js"></script>
 </body>
 </html>
