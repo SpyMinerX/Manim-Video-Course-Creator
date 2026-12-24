@@ -2,7 +2,7 @@
 
 Newest version first. Downloads are on the [Releases page](../../releases).
 
-## Next version
+## 1.3.1 – 2026-12-24
 - Write: the first line can start later, so that the animation goes first. While recording the text counts down until it is your turn, and the cut starts at the same time.
 - All settings are in the menus: microphone, channel, cleaning up, loudness and updates under **Settings**, text and video sizes under **View**.
 
