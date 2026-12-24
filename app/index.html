@@ -31,8 +31,7 @@
     <p class="muted">New here? <button id="example" class="link">Try the example</button> or <button id="startguide" class="link">copy the guide for an AI agent</button>, which turns your script into a course file.</p>
   </section>
   <div id="mic" data-for="record">
-  <label>Microphone <select id="device"></select></label>
-  <label>Channel <select id="channel"><option value="0">Input 1</option><option value="1">Input 2</option><option value="mix">Both, mixed</option></select></label>
+  <button id="micpick" aria-haspopup="menu" title="Choose the microphone and the channel">Microphone</button>
   <div id="meters" aria-label="Input level">
     <div class="meter"><span>1</span><i><b></b></i><output>–</output></div>
     <div class="meter"><span>2</span><i><b></b></i><output>–</output></div>
@@ -40,25 +39,13 @@
   <p id="micnote" role="status"></p>
 </div>
   <div id="head" data-for="record cut"><div><h1 id="title"></h1><p id="meta"></p></div>
-    <button id="options" data-for="record" aria-expanded="false" aria-controls="side">View and options</button>
+    <p id="animation" class="muted" title="What the picture shows"></p>
     <div id="legend" data-for="cut"><span style="--c:var(--green)">as planned</span><span style="--c:var(--x)">faster</span><span style="--c:var(--z)">slower</span></div></div>
   <div id="work" data-mode="record" data-for="record cut">
     <div id="stage">
       <div id="screen"><video id="clip" muted playsinline hidden></video><div id="noclip" class="muted" hidden><p>No video of this scene yet.</p><p id="noclipnote"></p><button id="quick">Render a draft</button></div></div>
       <p id="clipold" hidden>The scene changed after this video was made. <button id="requick" class="link">Render a new draft</button></p>
       <ul id="takes" data-for="cut" aria-label="Takes"></ul>
-    </div>
-    <div id="side" data-for="record">
-      <label>Text <select id="place"><option value="under">Under the video</option><option value="next">Next to the video</option></select></label>
-      <label>Size of the video <input type="range" id="video" min="30" max="75"></label>
-      <label>Largest text size <input type="range" id="size" min="24" max="84"></label>
-      <div class="checks">
-        <label class="check"><input type="checkbox" id="auto"> Go to the next line when I have read it</label>
-        <p id="autonote" class="muted" hidden></p>
-        <label class="check" id="cliplabel"><input type="checkbox" id="playclip" checked> Play the video while recording</label>
-        <label class="check"><input type="checkbox" id="mirror"> Mirror text</label>
-      </div>
-      <div><h2>What the picture shows</h2><p id="animation"></p></div>
     </div>
     <div id="lines" data-for="cut"></div>
     <div id="scale" class="scale" aria-label="Time scale"><span class="lane">Plan</span><div id="plan"></div><span class="lane" id="actualname">Cut</span><div id="actual"></div><span></span><div id="ruler"></div><div id="scalehead" hidden></div></div>
@@ -80,8 +67,6 @@
     <footer data-for="cut">
       <button id="play">Play cut</button>
       <button id="export" class="primary">Save voice-over</button>
-      <label title="Removes background noise and key clicks. The recording itself is kept.">Clean up <select id="clean"><option value="full">Full</option><option value="gentle">Gentle</option><option value="off">Off (original)</option></select></label>
-      <label class="check"><input type="checkbox" id="tone"> Fill pauses with room sound</label>
       <p id="cutinfo"></p>
     </footer>
   </div>
@@ -113,11 +98,16 @@
     </footer>
   </section>
   <section id="make" data-for="render">
-    <div id="makehead"><h1>Render videos</h1><label>Quality <select id="quality"><option value="preview">Draft, 480p</option><option value="medium">Medium, 720p</option><option value="final">Final, 1080p</option></select></label><label class="check" title="Brings every voice-over to −16 LUFS, a common value for online video"><input type="checkbox" id="lufs"> Same loudness in all scenes</label><span class="fill"></span><button id="makeall" class="primary">Make all videos</button></div>
+    <div id="makehead"><h1>Render videos</h1><label>Quality <select id="quality"><option value="preview">Draft, 480p</option><option value="medium">Medium, 720p</option><option value="final">Final, 1080p</option></select></label><span class="fill"></span><button id="makeall" class="primary">Make all videos</button></div>
     <div id="job" hidden></div>
     <div id="eplist"></div>
   </section>
 </main>
+<div hidden><!-- values of the menus View and Settings -->
+  <select id="device"></select><select id="channel"><option value="0">Input 1</option><option value="1">Input 2</option><option value="mix">Both, mixed</option></select>
+  <select id="place"><option value="under"></option><option value="next"></option></select><input type="range" id="video" min="30" max="75"><input type="range" id="size" min="24" max="84">
+  <input type="checkbox" id="auto"><input type="checkbox" id="playclip" checked><input type="checkbox" id="mirror"><select id="clean"><option value="full"></option><option value="gentle"></option><option value="off"></option></select><input type="checkbox" id="tone"><input type="checkbox" id="lufs">
+</div>
 <dialog id="ask"><form method="dialog"><h1></h1><div class="fields"></div><div class="buttons"><button type="button" class="delete" hidden></button><span class="fill"></span><button type="button" class="cancel">Cancel</button><button class="primary ok"></button></div></form></dialog>
 <dialog id="report"><h1></h1><p class="muted"></p><ul></ul><pre hidden></pre><div><button id="copyreport">Copy</button><button id="closereport" class="primary">Close</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
