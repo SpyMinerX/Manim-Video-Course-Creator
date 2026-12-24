@@ -110,5 +110,9 @@ globalThis.DSP = (() => {
   }
   // Takes the range a..b (seconds) out of pieces [{start,end}] of one recording; leftovers under 50 ms are dropped
   const cutOut = (pieces, a, b) => pieces.flatMap(p => b <= p.start || a >= p.end ? [p] : [{ ...p, end: Math.min(p.end, a) }, { ...p, start: Math.max(p.start, b) }].filter(q => q.end - q.start >= .05));
-  return { cutOut, RATE, db, encodeWav, envelope, refineMarks, roomTone, renderCut };
+  // gaps[i]: seconds before line i. Moves line i by d; the lines after it keep their place as long as there is room, or all move along.
+  const moveLine = (gaps, i, d, all = false) => { const g = [...gaps]; d = Math.max(d, -g[i]); g[i] += d; if (!all && i + 1 < g.length) g[i + 1] = Math.max(0, g[i + 1] - d); return g.map(v => Math.round(v * 100) / 100); };
+  // Time t on the scale with the marks a -> the same place on the scale with the marks b (both rising)
+  const warp = (t, a, b) => { let k = 1; while (k < a.length - 1 && t >= a[k]) k++; const l = a[k] - a[k - 1]; return l > 0 ? b[k - 1] + (t - a[k - 1]) / l * (b[k] - b[k - 1]) : b[k - 1]; };
+  return { moveLine, warp, cutOut, RATE, db, encodeWav, envelope, refineMarks, roomTone, renderCut };
 })();

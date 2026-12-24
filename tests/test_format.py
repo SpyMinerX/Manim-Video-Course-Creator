@@ -95,7 +95,8 @@ class RecorderTest(Folder):
     def call(self,method,path,body=None):
         c=http.client.HTTPConnection('127.0.0.1',self.httpd.server_port,timeout=20); c.request(method,path,body); r=c.getresponse(); data=r.read(); c.close(); return r.status,data
     def test_load_and_record(self):
-        status,data=self.call('POST','/api/courses',EXAMPLE.encode()); self.assertEqual((status,json.loads(data)['id']),(200,'pendulum')); self.assertEqual(self.call('POST','/api/courses',EXAMPLE.encode())[0],409); self.assertEqual(self.call('POST','/api/courses?update=1',EXAMPLE.encode())[0],200)
+        status,data=self.call('POST','/api/courses',EXAMPLE.encode()); self.assertEqual((status,json.loads(data)['id']),(200,'pendulum')); self.assertEqual(json.loads(self.call('POST','/api/courses',EXAMPLE.encode())[1])['id'],'pendulum')
+        other=json.loads(EXAMPLE); other['chapters'][0]['episodes'][0]['scenes'][0]['title']='New'; other=json.dumps(other).encode(); self.assertTrue(json.loads(self.call('POST','/api/courses',other)[1])['ask']); self.assertNotIn('ask',json.loads(self.call('POST','/api/courses?how=file',other)[1])); self.assertEqual(self.call('POST','/api/courses?how=file',EXAMPLE.encode())[0],200)
         self.assertEqual([c['id'] for c in json.loads(self.call('GET','/api/courses')[1])],['pendulum']); self.assertEqual(len(json.loads(self.call('GET','/api/pendulum/scenes')[1])),4)
         wav=b'RIFF\x24\0\0\0WAVEfmt '+b'\0'*28; self.assertEqual(self.call('POST','/api/pendulum/take/01_01',wav)[0],200); self.assertTrue(next(self.root.glob('courses/pendulum/videos/*/*/voiceover/takes/01_01/take_001.wav')))
         self.assertEqual(self.call('POST','/api/other/take/01_01',wav)[0],404); self.assertEqual(self.call('GET','/api/nope/scenes')[0],404)

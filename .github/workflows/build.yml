@@ -54,6 +54,12 @@ jobs:
           echo "PKG_CONFIG_PATH=$RUNNER_TEMP/cairo/lib/pkgconfig:$RUNNER_TEMP/cairo/share/pkgconfig" >> "$GITHUB_ENV"
           echo "LDFLAGS=-Wl,-rpath,$RUNNER_TEMP/cairo/lib" >> "$GITHUB_ENV"
       - run: python -m pip install -r packaging/requirements.txt
+      - name: Compile PyInstaller's starter  # the finished one is part of many other programs, so antivirus programs report it more often
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: '1'
+        run: python -m pip install --force-reinstall --no-deps --no-cache-dir --no-binary pyinstaller "$(grep ^pyinstaller packaging/requirements.txt | tr -d '\r')"
       - name: Tests
         if: runner.os == 'macOS'
         run: python -m unittest discover tests

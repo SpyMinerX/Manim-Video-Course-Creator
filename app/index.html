@@ -4,30 +4,32 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Video Course Creator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3.5' fill='%23101820'/%3E%3Cpath d='M5.5 4v8l7-4z' fill='%2358B8E8'/%3E%3C/svg%3E">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
   <div id="steps" role="tablist" aria-label="Steps">
     <button id="tab-write" role="tab"><b>1</b> Write</button><button id="tab-record" role="tab"><b>2</b> Record</button><button id="tab-cut" role="tab"><b>3</b> Cut</button><button id="tab-render" role="tab"><b>4</b> Render</button>
   </div>
-  <span class="fill"></span><button id="updatechip" hidden></button><button id="jobchip" hidden><i><b></b></i><span></span></button>
+  <strong id="brand">Video Course Creator</strong><span class="fill"></span><button id="updatechip" hidden></button><button id="jobchip" hidden><i><b></b></i><span></span></button>
+  <div id="filetools"><span id="filestate" class="muted" role="status"></span><button id="save" class="primary" title="Save the course to its .course file (Ctrl+S)">Save</button><button id="close">Close course</button></div>
 </header>
 <nav>
-  <label>Course <select id="course"></select></label>
-  <div class="tools"><button id="newcourse">New …</button><button id="load">Load …</button><button id="more" aria-expanded="false" aria-controls="coursemenu">More</button></div>
-  <div id="coursemenu" hidden><button id="settings">Course settings …</button><button id="savecourse">Save as file</button><button id="savefull">Save with recordings and videos</button><button id="guide">Copy guide for an AI agent</button><p class="muted">The guide tells an AI agent how to write a course file from your script.</p><div id="updates" hidden><p id="version"></p><button id="checkupdate">Check for updates</button><label class="check"><input type="checkbox" id="autoupdate"> Download updates automatically</label></div></div>
-  <input type="file" id="file" accept=".course,.json" hidden>
+  <div id="courseinfo"><strong id="coursetitle"></strong><span id="filename" class="muted"></span></div>
+  <div class="tools"><button id="saveas">Save as …</button><button id="more" aria-expanded="false" aria-controls="coursemenu">More</button></div>
+  <div id="coursemenu" hidden><button id="settings">Course settings …</button><button id="guide">Copy guide for an AI agent</button><p class="muted">The guide tells an AI agent how to write a course file from your script.</p><div id="updates" hidden><p id="version"></p><button id="checkupdate">Check for updates</button><label class="check"><input type="checkbox" id="autoupdate"> Download updates automatically</label></div></div>
   <label>Episode <select id="episode"></select></label>
   <div class="tools"><button id="newepisode">New …</button><button id="editepisode">Edit …</button></div>
   <ul id="scenes"></ul>
 </nav>
 <main>
-  <section id="empty" hidden>
-    <h1>Make your first video course</h1>
-    <p>Write the script, record your voice, cut the takes and render the videos, all in this window. No animation knowledge needed.</p>
-    <div><button id="emptynew" class="primary">New course</button><button id="emptyload">Load a course file …</button><button id="example">Try the example</button></div>
-    <p>Do you already have a script? <button id="emptyguide" class="link">Copy the guide for an AI agent</button> and let it write the course file.</p>
+  <section id="start" hidden>
+    <h1>Open a course</h1>
+    <div class="tools"><button id="open" class="primary">Open a .course file …</button><button id="newcourse">New course …</button></div>
+    <p class="muted">You can also drop a file here.</p>
+    <input type="file" id="file" accept=".course,.json" hidden>
+    <div id="here"><h2>On this computer</h2><ul id="courselist"></ul></div>
+    <p class="muted">New here? <button id="example" class="link">Try the example</button> or <button id="startguide" class="link">copy the guide for an AI agent</button>, which turns your script into a course file.</p>
   </section>
   <div id="mic" data-for="record">
   <label>Microphone <select id="device"></select></label>
@@ -39,25 +41,28 @@
   <p id="micnote" role="status"></p>
 </div>
   <div id="head" data-for="record cut"><div><h1 id="title"></h1><p id="meta"></p></div>
-    <div id="legend"><span style="--c:var(--green)">as planned</span><span style="--c:var(--x)">faster</span><span style="--c:var(--z)">slower</span></div></div>
+    <button id="options" data-for="record" aria-expanded="false" aria-controls="side">View and options</button>
+    <div id="legend" data-for="cut"><span style="--c:var(--green)">as planned</span><span style="--c:var(--x)">faster</span><span style="--c:var(--z)">slower</span></div></div>
   <div id="work" data-mode="record" data-for="record cut">
     <div id="stage">
-      <div id="screen"><video id="clip" muted playsinline hidden></video><div id="noclip" class="muted" hidden><p>No video of this scene yet.</p><button id="quick">Render a draft</button></div></div>
+      <div id="screen"><video id="clip" muted playsinline hidden></video><div id="noclip" class="muted" hidden><p>No video of this scene yet.</p><p id="noclipnote"></p><button id="quick">Render a draft</button></div></div>
       <p id="clipold" hidden>The scene changed after this video was made. <button id="requick" class="link">Render a new draft</button></p>
       <ul id="takes" data-for="cut" aria-label="Takes"></ul>
     </div>
     <div id="side" data-for="record">
-      <div><h2>On screen</h2><p id="animation"></p></div>
-      <div id="options">
+      <label>Text <select id="place"><option value="under">Under the video</option><option value="next">Next to the video</option></select></label>
+      <label>Size of the video <input type="range" id="video" min="30" max="75"></label>
+      <label>Largest text size <input type="range" id="size" min="24" max="84"></label>
+      <div class="checks">
         <label class="check"><input type="checkbox" id="auto"> Go to the next line when I have read it</label>
         <p id="autonote" class="muted" hidden></p>
         <label class="check" id="cliplabel"><input type="checkbox" id="playclip" checked> Play the video while recording</label>
         <label class="check"><input type="checkbox" id="mirror"> Mirror text</label>
-        <label>Text size <input type="range" id="size" min="24" max="84"></label>
       </div>
+      <div><h2>What the picture shows</h2><p id="animation"></p></div>
     </div>
     <div id="lines" data-for="cut"></div>
-    <div id="scale" aria-label="Time scale"><span class="lane">Plan</span><div id="plan"></div><span class="lane" id="actualname">Cut</span><div id="actual"></div><span></span><div id="ruler"></div><div id="scalehead" hidden></div></div>
+    <div id="scale" class="scale" aria-label="Time scale"><span class="lane">Plan</span><div id="plan"></div><span class="lane" id="actualname">Cut</span><div id="actual"></div><span></span><div id="ruler"></div><div id="scalehead" hidden></div></div>
     <div id="prompter" data-for="record"><div id="script"></div><div id="count" hidden></div></div>
     <div id="editor" data-for="cut">
       <div id="editbar"></div>
@@ -71,6 +76,7 @@
       <div id="time"><span id="elapsed">0:00.0</span> / <span id="target"></span></div>
       <strong id="pace"></strong>
       <p id="hint"></p>
+      <div id="level" aria-label="Input level"><i><b></b></i><span></span></div>
     </footer>
     <footer data-for="cut">
       <button id="play">Play cut</button>
@@ -95,8 +101,15 @@
       <label>Animation <select id="w-type"></select></label>
       <div id="w-form"></div>
     </div>
+    <div id="w-time" class="scale none" aria-label="Timing">
+      <span class="lane">Spoken</span><div id="w-spoken"></div>
+      <span class="lane">Picture</span><div id="w-parts"></div>
+      <span></span><div id="w-ruler"></div>
+      <button id="w-end" type="button" title="End of the scene. Drag it to make the scene longer or shorter."><i></i><span></span></button><div id="w-head" hidden></div>
+      <p class="muted"><span>Drag a line or a part of the picture to its time. What belongs to a line moves with it.</span> <span id="w-partsnote" hidden>This animation has no times that can be moved here.</span> <button id="w-pauses" class="link" hidden>Automatic pauses again</button></p>
+    </div>
     <footer>
-      <button id="w-save" class="primary">Save</button><button id="w-revert">Discard changes</button><span id="w-dirty" class="muted" role="status"></span><span class="fill"></span>
+      <button id="w-revert">Discard changes</button><span id="w-dirty" class="muted" role="status"></span><span class="fill"></span>
       <button id="w-add">Add scene</button><button id="w-copy">Duplicate</button><button id="w-up" aria-label="Move scene up" title="Move scene up">↑</button><button id="w-down" aria-label="Move scene down" title="Move scene down">↓</button><button id="w-delete" class="delete">Delete scene</button>
     </footer>
   </section>
@@ -109,6 +122,6 @@
 <dialog id="ask"><form method="dialog"><h1></h1><div class="fields"></div><div class="buttons"><button type="button" class="delete" hidden></button><span class="fill"></span><button type="button" class="cancel">Cancel</button><button class="primary ok"></button></div></form></dialog>
 <dialog id="report"><h1></h1><p class="muted"></p><ul></ul><pre hidden></pre><div><button id="copyreport">Copy</button><button id="closereport" class="primary">Close</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden></button></div>
-<script src="/dsp.js"></script><script src="/app.js"></script><script src="/write.js"></script><script src="/make.js"></script><script src="/update.js"></script>
+<script src="/dsp.js"></script><script src="/app.js"></script><script src="/timeline.js"></script><script src="/files.js"></script><script src="/write.js"></script><script src="/make.js"></script><script src="/update.js"></script>
 </body>
 </html>

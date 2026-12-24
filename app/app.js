@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id), { RATE } = DSP;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = (k, v) => v === undefined ? localStorage.getItem('rec.' + k) : localStorage.setItem('rec.' + k, v);
 const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-let courses = [], C = null;                 // loaded courses, the open one
+let courses = [], C = null;                 // courses on this computer, the open one (null on the start page)
 let scenes = [], S = null, P = null;      // scene from the server, editable project (takes, cut, pauses)
 let ctx, stream, source, node, live = null; // audio input; live = running recording
 let sel = { line: 0, piece: 0 }, cursor = null, playing = null, dirty = false;
@@ -71,7 +71,7 @@ function drawMeters() {
   document.querySelectorAll('.meter').forEach((m, c) => {
     const l = level[c], d = DSP.db(l.peak), h = DSP.db(l.hold), bar = m.querySelector('b'); m.classList.toggle('on', ch === 'mix' || ch === String(c));
     bar.style.width = Math.max(0, (d + 60) / 60 * 100) + '%'; const clip = now - l.clip < 2000; bar.className = clip ? 'clip' : h > -6 ? 'hot' : '';
-    m.querySelector('output').textContent = clip ? 'CLIP' : h < -90 ? '–' : h.toFixed(0) + ' dB';
+    m.querySelector('output').textContent = clip ? 'CLIP' : h < -90 ? '–' : h.toFixed(0) + ' dB'; if (live && (ch === String(c) || ch === 'mix' && !c)) { const e = $('level'); e.querySelector('b').style.width = bar.style.width; e.querySelector('b').className = bar.className; e.lastElementChild.textContent = clip ? 'Too loud' : ''; }
   });
   if (ctx?.state === 'suspended') $('micnote').textContent = 'Click anywhere to start the level meter.'; // browser autoplay rule
   else if (stream && ch === 'mix') $('micnote').textContent = '';
@@ -84,7 +84,7 @@ function drawMeters() {
 
 // ---------- scenes and project ----------
 async function loadScenes(first) {
-  scenes = await api(`/api/${C.id}/scenes`);
+  scenes = await api(`/api/${C.id}/scenes`); checkFile();
   if (first) {
     const eps = [...new Map(scenes.map(s => [s.episode, s])).values()];
     $('episode').replaceChildren(...eps.map(s => el('option', { value: s.episode, textContent: `${s.episode} · ${s.episodeTitle}` })));
@@ -109,7 +109,7 @@ async function openScene(id) {
   if (S && !S.stale && tab === 'write' && !await leaveWrite()) return;
   stopPlay(); await save(); const s = await api(url('scene', id, C.id)); S = s; store('scene.' + C.id, id); buffers.clear();
   const old = s.project || {};
-  P = { takes: old.takes || [], cut: [], start: 0 };
+  P = { takes: old.takes || [], cut: [], start: 0, lead: old.lead };
   P.takes = P.takes.filter(t => s.files.includes(t.file));
   for (const f of s.files) if (!P.takes.some(t => t.file === f)) P.takes.push({ file: f, marks: [] }); // audio saved, but the page closed before the marks were
   // Lines are matched by their text, so takes survive edits elsewhere in the script.
@@ -117,7 +117,7 @@ async function openScene(id) {
   s.segments.forEach((g, i) => {
     const o = (old.cut || []).find((c, j) => c.text === g.text && (j === i || old.cut[i]?.text !== g.text));
     P.cut[i] = { text: g.text, pieces: (o?.pieces || []).filter(p => s.files.includes(p.file)) };
-    if (o?.pause != null) P.cut[i].pause = o.pause;
+    if (o?.pause != null) P.cut[i].pause = o.pause; if (o?.gap != null) P.cut[i].gap = o.gap;
     if (o?.manual && P.cut[i].pieces.length) P.cut[i].manual = true;
   });
   const lost = P.takes.some(t => t.marks.some(m => !texts.includes(m.text)));
@@ -129,13 +129,13 @@ async function openScene(id) {
 }
 function drawClip() {
   const v = $('clip'), s = S; v.hidden = !s.clip; $('noclip').hidden = !!s.clip; $('clipold').hidden = !s.clipOld; $('cliplabel').hidden = !s.clip;
-  if (s.clip) v.src = url('clip', s.id) + '?v=' + s.clip; else v.removeAttribute('src');
+  if (s.clip) v.src = url('clip', s.id) + '?v=' + s.clip; else v.removeAttribute('src'); $('noclipnote').textContent = s.animation;
 }
-const pauseOf = i => P.cut[i].pause ?? S.segments[i].pause;
+const pauseOf = i => P.cut[i].pause ?? S.segments[i].pause, gapOf = i => P.cut[i].gap ?? pauseOf(i); // pause in the plan, and in the cut when it was moved there
 function touch() { dirty = true; clearTimeout(touch.t); touch.t = setTimeout(guard(save), 400); }
 async function save() {
   clearTimeout(touch.t); if (!dirty || !S) return; dirty = false;
-  try { await api(url('project', S.id), { method: 'PUT', body: JSON.stringify({ takes: P.takes, cut: P.cut }) }); } catch (e) { dirty = true; throw e; }
+  try { await api(url('project', S.id), { method: 'PUT', body: JSON.stringify({ takes: P.takes, cut: P.cut, lead: P.lead }) }); checkFile(); } catch (e) { dirty = true; throw e; }
 }
 addEventListener('beforeunload', e => { if (live || dirty || W?.dirty) { guard(save)(); e.preventDefault(); } });
 
@@ -153,13 +153,19 @@ function drawScript() {
       kids.push(el('div', { className: 'pause ' + g.kind }, el('span', { className: 'track' }, el('b')), label, less, more));
     }
   });
-  $('script').replaceChildren(...kids);
+  $('script').replaceChildren(...kids); fitText();
 }
+// The line that is read must be visible as a whole: smaller text if a line is too long for the space under or next to the video
+function fitText() {
+  const box = $('prompter'), room = box.clientHeight - 34; if (tab !== 'record' || !S || room < 60) return; let size = +$('size').value; const set = () => document.body.style.setProperty('--size', size + 'px'), longest = () => Math.max(...[...$('script').querySelectorAll('.line')].map(l => l.offsetHeight - (l.querySelector('.pace').offsetHeight || 0)));
+  set(); while (size > 20 && longest() > room) { size -= 2; set(); } const l = $('script').querySelector('.line.now'); if (l) box.scrollTop = l.offsetTop - 6;
+}
+new ResizeObserver(() => fitText()).observe($('prompter'));
 function setLine(i) {
   P.start = i; const lines = $('script').querySelectorAll('.line');
   lines.forEach((l, k) => l.className = 'line' + (k === i ? ' now' : k < i ? ' past' : ''));
   $('script').querySelectorAll('.pause .track b').forEach(b => b.style.width = 0);
-  const box = $('prompter'), l = lines[i]; if (l) box.scrollTo({ top: l.offsetTop - box.clientHeight * .12, behavior: 'smooth' });
+  const box = $('prompter'), l = lines[i]; if (l) box.scrollTo({ top: l.offsetTop - 6, behavior: 'smooth' });
   if (!live) hint(); drawScale(); drawPace(0);
 }
 const key = k => `<kbd>${k}</kbd>`;
@@ -168,25 +174,27 @@ function progress(t) { $('elapsed').textContent = clock(t); $('time').classList.
 
 // ---------- time scale: how long each line should take, and how long it took ----------
 // Plan: estimated reading times stretched so that lines and pauses fill the scene, because the animation is timed to that.
-function planLines() {
-  const n = S.segments.length, speech = S.segments.reduce((t, g) => t + g.speech, 0), pauses = S.segments.reduce((t, g, i) => t + (i < n - 1 ? pauseOf(i) : 0), 0);
-  const f = Math.max(.75, Math.min(1.35, (S.duration - .6 - pauses) / speech)); let t = .3;
-  return S.segments.map((g, i) => { const r = { start: t, end: t + g.speech * f }; t = r.end + pauseOf(i); return r; });
+function planOf(lines, gaps, duration) {
+  const n = lines.length, speech = lines.reduce((t, g) => t + g.speech, 0), pauses = gaps.reduce((t, p, i) => t + (i < n - 1 ? p : 0), 0);
+  const f = Math.max(.75, Math.min(1.35, (duration - .6 - pauses) / speech)); let t = .3;
+  return lines.map((g, i) => { const r = { start: t, end: t + g.speech * f }; t = r.end + gaps[i]; return r; });
 }
+const planLines = () => planOf(S.segments, S.segments.map((_, i) => pauseOf(i)), S.duration);
 const pieceTime = c => c.pieces.reduce((t, p) => t + p.end - p.start, 0) - .01 * Math.max(0, c.pieces.length - 1);
-function cutLines() { let t = .3; return P.cut.map((c, i) => { if (!c.pieces.length) return null; const r = { start: t, end: t + pieceTime(c) }; t = r.end + pauseOf(i); return r; }); }
+function cutLines() { let t = P.lead ?? .3; return P.cut.map((c, i) => { if (!c.pieces.length) return null; const r = { start: t, end: t + pieceTime(c) }; t = r.end + gapOf(i); return r; }); }
 const pace = (took, plan) => took > plan * 1.15 + .2 ? 'long' : took < plan * .8 - .2 ? 'short' : '';
+const ticks = (span, pct) => { const step = [1, 2, 5, 10, 15, 30].find(s => span / s <= 14) || 60; return Array.from({ length: Math.ceil(span / step) }, (_, i) => { const e = el('span', { textContent: i * step + (i ? '' : ' s') }); e.style.left = pct(i * step); return e; }); };
 const sceneNow = () => live.offset + now() - live.zero; // position in the video while recording
 let span = 1;
 function drawScale() {
   if (!S) return; const plan = planLines(), done = live?.armed ? live.done : live ? [] : cutLines(), end = Math.max(0, ...done.filter(Boolean).map(d => d.end)), here = tab === 'cut' ? sel.line : P.start;
-  span = Math.max(S.duration, plan.at(-1).end + .3, end + .3); const pct = t => t / span * 100 + '%';
+  const drag = drawScale.drag; span = Math.max(S.duration, plan.at(-1).end + .3, end + .3, drag?.span || 0); const pct = t => t / span * 100 + '%';
   const block = (r, i, cls, text, title) => { const b = el('button', { className: cls, textContent: text, title, onclick: guard(async () => { if (live) return; if (tab === 'cut') { sel = { line: i, piece: 0 }; cursor = null; stopPlay(); await drawEdit(); $('row' + i).scrollIntoView({ block: 'nearest' }); } else setLine(i); }) }); b.style.left = pct(r.start); b.style.width = pct(r.end - r.start); return b; };
   const len = r => (r.end - r.start).toFixed(1) + ' s', limit = el('span', { className: 'end', title: 'End of the video' }); limit.style.left = pct(S.duration);
   $('plan').replaceChildren(...plan.map((r, i) => block(r, i, i === here ? 'now' : '', `${i + 1} · ${len(r)}`, `Line ${i + 1}: about ${len(r)}`)), ...(span > S.duration + .05 ? [limit] : []));
-  $('actual').replaceChildren(...done.map((r, i) => r && block(r, i, pace(r.end - r.start, plan[i].end - plan[i].start), `${i + 1} · ${len(r)}`, `Line ${i + 1}: ${len(r)}, planned ${len(plan[i])}`)).filter(Boolean));
+  $('actual').replaceChildren(...done.map((r, i) => { if (!r) return null; const b = block(r, i, pace(r.end - r.start, plan[i].end - plan[i].start) + (tab === 'cut' ? ' move' : '') + (tab === 'cut' && i === sel.line ? ' now' : '') + (drag?.line === i && drag.on ? ' snap' : ''), `${i + 1} · ${len(r)}`, `Line ${i + 1}: ${len(r)}, planned ${len(plan[i])}. Starts at ${r.start.toFixed(1)} s, planned ${plan[i].start.toFixed(1)} s`); if (tab === 'cut') movable(b, i); return b; }).filter(Boolean));
   $('actualname').textContent = live ? 'Take' : 'Cut';
-  const step = [1, 2, 5, 10, 15, 30].find(s => span / s <= 14) || 60; $('ruler').replaceChildren(...Array.from({ length: Math.ceil(span / step) }, (_, i) => { const e = el('span', { textContent: i * step + (i ? '' : ' s') }); e.style.left = pct(i * step); return e; }));
+  $('ruler').replaceChildren(...ticks(span, pct));
 }
 function drawPace(t) { // bar under the current line: fills at the planned speed
   const r = planLines()[P.start], e = $('script').querySelector('.line.now .pace'); if (!e) return; const d = r.end - r.start;
@@ -302,9 +310,9 @@ async function samples(file) {
 }
 async function cutAudio() {
   const used = S.segments.map((g, i) => i).filter(i => P.cut[i].pieces.length); if (!used.length) throw new Error('Nothing recorded yet.');
-  const lines = []; for (const i of used) lines.push({ pause: pauseOf(i), pieces: await Promise.all(P.cut[i].pieces.map(async p => ({ ...p, ref: p, x: await samples(p.file) }))) });
+  const lines = []; for (const i of used) lines.push({ pause: gapOf(i), pieces: await Promise.all(P.cut[i].pieces.map(async p => ({ ...p, ref: p, x: await samples(p.file) }))) });
   const tone = $('tone').checked ? DSP.roomTone(lines[0].pieces[0].x) : null;
-  return { ...DSP.renderCut(lines, { tone }), used };
+  return { ...DSP.renderCut(lines, { tone, lead: P.lead ?? .3 }), used };
 }
 const cutLength = () => (cutLines().filter(Boolean).at(-1)?.end || 0) + .3;
 async function drawEdit() {
@@ -329,10 +337,10 @@ async function drawEdit() {
 let pick = null, steps = []; // pick: marked range { file, mark, a, b } in seconds of the recording
 const same = (p, q) => p.file === q.file && p.mark === q.mark;
 const picked = () => { const p = P.cut[sel.line]?.pieces[sel.piece]; return pick && p && same(pick, p) && pick.b - pick.a > .01 ? pick : null; };
-function remember(i = sel.line) { const c = P.cut[i]; steps.push({ i, pieces: JSON.stringify(c.pieces), pause: c.pause, manual: c.manual }); if (steps.length > 100) steps.shift(); }
+function remember(i = sel.line) { steps.push({ i, cut: JSON.stringify(P.cut), lead: P.lead }); if (steps.length > 100) steps.shift(); }
 async function undo() {
   const h = steps.pop(); if (!h) return toast('Nothing to undo.');
-  stopPlay(); const c = P.cut[h.i]; c.pieces = JSON.parse(h.pieces); c.pause = h.pause; c.manual = h.manual; sel = { line: h.i, piece: 0 }; cursor = pick = null; touch(); await drawEdit();
+  stopPlay(); P.cut = JSON.parse(h.cut); P.lead = h.lead; sel = { line: h.i, piece: 0 }; cursor = pick = null; touch(); await drawEdit();
 }
 async function cutPick() {
   const k = picked(); if (!k) return; const c = P.cut[sel.line];
@@ -375,7 +383,8 @@ function drawBar() {
     el('span', { className: 'sep' }), act('Split', 'Split at the cursor. Then pick another take for one of the parts.', () => { c.pieces.splice(sel.piece, 1, { ...p, end: cursor }, { ...p, start: cursor }); sel.piece++; cursor = null; }, !(cursor > p.start + .05 && cursor < p.end - .05)),
     el('button', { textContent: 'Delete version', className: 'delete', title: 'Delete this reading of the line, the rest of the take stays', onclick: guard(() => removeVersion(p)) }),
     ...(parts.length > 1 ? [act('Remove part', '', () => { c.pieces.splice(sel.piece, 1); sel.piece = 0; })] : []),
-    ...(gap ? [el('span', { className: 'sep' }), el('span', { className: 'muted', textContent: `Pause after: ${pauseOf(sel.line).toFixed(1)} s` }), act('−', 'Shorter pause', () => { c.pause = Math.max(0, +(pauseOf(sel.line) - .1).toFixed(1)); }, false, false), act('+', 'Longer pause', () => { c.pause = +(pauseOf(sel.line) + .1).toFixed(1); }, false, false)] : []));
+    ...(gap ? [el('span', { className: 'sep' }), el('span', { className: 'muted', textContent: `Pause after: ${gapOf(sel.line).toFixed(1)} s` }), act('−', 'Shorter pause', () => { c.gap = Math.max(0, +(gapOf(sel.line) - .1).toFixed(1)); }, false, false), act('+', 'Longer pause', () => { c.gap = +(gapOf(sel.line) + .1).toFixed(1); }, false, false)] : []),
+    el('span', { className: 'sep' }), el('button', { textContent: 'Line to its planned time', title: 'Move this line to where the plan has it', onclick: guard(() => toPlan(false)) }), el('button', { textContent: 'All lines', title: 'Move every line to where the plan has it', onclick: guard(() => toPlan(true)) }));
 }
 let view = null;
 async function drawWave() {
@@ -447,12 +456,10 @@ $('export').onclick = guard(async () => {
 
 // ---------- courses ----------
 const listens = () => features.listen === true && C.language === 'de'; // the speech model only knows German
-function empty() { document.body.classList.toggle('empty', !courses.length); $('empty').hidden = !!courses.length; for (const b of $('steps').children) b.disabled = !courses.length; }
 async function openCourse(id) {
-  if (live || stop.busy) { $('course').value = C.id; return toast('Stop the recording first.', true); }
-  if (C && !await leaveWrite()) { $('course').value = C.id; return; } W = null;
-  stopPlay(); await save(); C = courses.find(c => c.id === id); store('course', id); outline = await api(`/api/${C.id}/outline`);
-  $('course').replaceChildren(...courses.map(c => el('option', { value: c.id, textContent: c.title }))); $('course').value = id; document.title = C.title + ' · Video Course Creator';
+  if (live || stop.busy) return toast('Stop the recording first.', true); if (C && !await leaveWrite()) return; W = null;
+  stopPlay(); await save(); C = courses.find(c => c.id === id); store('used.' + id, Date.now()); sessionStorage.setItem('course', id); document.body.classList.remove('start'); $('start').hidden = true; outline = await api(`/api/${C.id}/outline`);
+  $('coursetitle').textContent = C.title; file = { name: C.file && C.file.split(/[\\/]/).at(-1), path: C.file, saved: true }; drawFile(); document.title = C.title + ' · Video Course Creator';
   for (const x of ['animation', 'script', 'lines']) $(x).lang = C.language;
   $('auto').disabled = !listens(); $('auto').checked = listens() && store('auto') !== '0'; $('autonote').hidden = listens();
   $('autonote').textContent = features.listen !== true ? 'Needs speech recognition. ' + features.listen : 'Only works for German. Press Space after each line.';
@@ -462,31 +469,9 @@ function report(title, note, list, log) {
   const d = $('report'); d.querySelector('h1').textContent = title; d.querySelector('p').textContent = note; d.querySelector('ul').replaceChildren(...list.map(t => el('li', { textContent: t }))); d.querySelector('pre').hidden = !log; d.querySelector('pre').textContent = log || '';
   $('copyreport').onclick = guard(async () => { await navigator.clipboard.writeText(title + '\n' + list.map(t => '- ' + t).join('\n') + (log ? '\n\n' + log : '')); toast('Copied.'); }); d.showModal();
 }
-async function loadCourse(file) {
-  if (live || stop.busy) return toast('Stop the recording first.', true);
-  const send = q => api('/api/courses' + q, { method: 'POST', body: file }); let c;
-  await save(); if (file.size > 5e7) toast('Loading …', false, ['Hide', () => {}]);
-  try {
-    try { c = await send(''); } catch (e) { if (e.status !== 409 || !confirm(e.message + ' Replace its scripts and animations with this file? Your recordings and videos stay.')) { if (e.status === 409) return; throw e; } c = await send('?update=1'); }
-  } catch (e) { if (e.body?.problems) return report('This file has problems', 'Nothing was changed. Give this list to the agent that wrote the file.', e.body.problems); throw e; }
-  courses = await api('/api/courses'); dirty = false; empty(); await openCourse(c.id); toast(`“${c.title}” loaded.`);
-  if (c.warnings.length) report('Loaded, with notes', 'You can record now. Give this list to the agent if you want it fixed.', c.warnings);
-}
-$('course').onchange = guard(() => openCourse($('course').value));
-$('load').onclick = () => $('file').click(); $('file').onchange = guard(async () => { const f = $('file').files[0]; $('file').value = ''; if (f) await loadCourse(f); });
 $('more').onclick = () => { const open = $('coursemenu').hidden; $('coursemenu').hidden = !open; $('more').setAttribute('aria-expanded', open); };
 $('guide').onclick = guard(async () => { await navigator.clipboard.writeText(await (await fetch('/guide.md')).text()); toast('Guide copied. Paste it into your agent and add your script.'); });
-$('savecourse').onclick = guard(async () => { const r = await fetch(`/api/${C.id}/file`); if (!r.ok) throw new Error((await r.json()).error); const a = el('a', { href: URL.createObjectURL(await r.blob()), download: C.id + '.course' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
-$('savefull').onclick = guard(async () => {
-  if (live || stop.busy) return toast('Stop the recording first.', true);
-  await save(); $('savefull').disabled = true; toast('Packing recordings and videos …', false, ['Hide', () => {}]);
-  try {
-    const r = await api(`/api/${C.id}/full`, { method: 'POST' }); el('a', { href: `/api/${C.id}/full/${r.file}`, download: C.id + '-full.course' }).click();
-    toast(`${Math.ceil(r.size / 1e6)} MB with ${r.count} recordings and videos. The download has started.`);
-  } catch (e) { throw e.status === 404 ? new Error('The program is older than this page. Close it and start it again.') : e; } finally { $('savefull').disabled = false; }
-});
-$('emptynew').onclick = () => $('newcourse').click(); $('emptyload').onclick = () => $('file').click(); $('emptyguide').onclick = () => $('guide').click();
-$('example').onclick = guard(async () => loadCourse(await (await fetch('/example.course')).blob()));
+$('startguide').onclick = () => $('guide').click();
 $('closereport').onclick = () => $('report').close();
 
 // ---------- controls ----------
@@ -507,15 +492,18 @@ $('discard').onclick = guard(async () => { $('discard').blur(); if (live) await 
 $('episode').onchange = guard(async () => { if (live) { $('episode').value = S.episode; return; } if (!await leaveWrite()) { $('episode').value = S.episode; return; } if (tab === 'render') { drawScenes(); return; } await openScene(scenes.find(s => s.episode === $('episode').value).id); });
 $('device').onchange = guard(async () => { if (live) return; const id = $('device').value; await openMic(id); store('device', id); });
 $('channel').value = store('channel') || '0'; $('channel').onchange = () => store('channel', $('channel').value);
-$('size').value = store('size') || 46; const size = () => { document.body.style.setProperty('--size', $('size').value + 'px'); store('size', $('size').value); }; $('size').oninput = size; size();
+$('size').value = store('size') || 46; $('size').oninput = () => { store('size', $('size').value); fitText(); };
+$('place').value = store('place') || 'under'; $('video').value = store('video') || 55; // the text is under or next to the video, and how much room the video gets
+const place = () => { const w = $('work'), v = +$('video').value; w.dataset.place = $('place').value; w.style.setProperty('--video', `minmax(0,${v}fr)`); w.style.setProperty('--text', `minmax(0,${100 - v}fr)`); store('place', $('place').value); store('video', v); fitText(); }; $('place').onchange = $('video').oninput = place; place();
+const options = open => { $('side').classList.toggle('open', open); $('options').setAttribute('aria-expanded', open); }; $('options').onclick = () => options(!$('side').classList.contains('open')); addEventListener('pointerdown', e => { if (!e.target.closest('#side,#options')) options(false); });
 $('mirror').checked = store('mirror') === '1'; const mirror = () => { document.body.classList.toggle('mirror', $('mirror').checked); store('mirror', $('mirror').checked ? '1' : '0'); }; $('mirror').onchange = mirror; mirror();
 $('auto').onchange = () => store('auto', $('auto').checked ? '1' : '0');
 $('clean').value = store('clean') || 'full'; $('clean').onchange = guard(async () => { store('clean', $('clean').value); stopPlay(); if ($('clean').value !== 'off' && P.takes.length) toast('Cleaning up …'); await drawEdit(); });
 $('tone').checked = store('tone') !== '0'; $('tone').onchange = () => store('tone', $('tone').checked ? '1' : '0');
 navigator.mediaDevices?.addEventListener('devicechange', guard(async () => { if (live) return; const keep = $('device').value, all = await listDevices(); if (all.some(d => d.deviceId === keep)) $('device').value = keep; else await initMic(); }));
 addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (C && !document.querySelector('dialog[open]')) $('save').click(); return; }
   if (document.querySelector('dialog[open]') || !S) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (tab === 'write') $('w-save').click(); return; }
   if (tab === 'write' || tab === 'render') return;
   const running = live || record.busy; if (e.repeat && running) { if ([' ', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault(); return; }
   if (!running && /^(SELECT|INPUT|TEXTAREA|BUTTON|SUMMARY)$/.test(e.target.tagName)) return;
@@ -535,7 +523,7 @@ addEventListener('change', e => { if (keysOn() && !e.target.closest('dialog')) e
 addEventListener('resize', () => tab === 'cut' && drawWave());
 (function frame() {
   drawMeters(); if (!S) return requestAnimationFrame(frame);
-  drawPlayhead(); drawScaleHead();
+  drawPlayhead(); drawScaleHead(); drawTimeHead();
   if (live?.armed) {
     progress(sceneNow()); drawPace(sceneNow() - live.lineAt); drawDelay(); const p = live.pauseAt;
     if (p) { const f = (now() - p.t) / Math.max(.1, pauseOf(p.line)), b = $('script').querySelectorAll('.pause .track b')[p.line]; if (b) b.style.width = Math.min(100, f * 100) + '%'; if (f >= 1) live.pauseAt = null; }
@@ -543,7 +531,8 @@ addEventListener('resize', () => tab === 'cut' && drawWave());
   if (playing?.lines) { const t = ctx.currentTime - playing.t0, k = playing.lines.findIndex(l => t >= l.start && t < l.end); document.querySelectorAll('.row').forEach((r, i) => r.classList.toggle('playing', k >= 0 && playing.used[k] === i)); }
   requestAnimationFrame(frame);
 })();
-guard(async () => {
+addEventListener('DOMContentLoaded', guard(async () => { // all scripts are there
   features = await api('/api/features'); tab = ['record', 'cut', 'render'].includes(store('tab')) ? store('tab') : 'write'; document.querySelectorAll('[data-for]').forEach(e => e.hidden = true);
   if (features.clean !== true) { $('clean').value = 'off'; $('clean').disabled = true; $('clean').parentElement.title = features.clean; }
-  courses = await api('/api/courses'); empty(); if (courses.length) await openCourse((courses.find(c => c.id === store('course')) || courses[0]).id); poll(); })();
+  courses = await api('/api/courses'); const again = sessionStorage.getItem('course'); // only after a reload of the page, never at the start of the program
+  if (courses.some(c => c.id === again)) await openCourse(again); else await showStart(); poll(); }));

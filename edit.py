@@ -44,6 +44,51 @@ def put_method(python,name,source):
     if old: lines=python[old['file']].split('\n'); lines[old['from']:old['to']]=source.split('\n'); python[old['file']]='\n'.join(lines)
     else: text=python.get('own.py') or '"""Own animations, one method per scene."""\nfrom common import *\n\nclass Own:'; python['own.py']=text.rstrip('\n')+'\n'+source+'\n'
 
+# ---------- times in the code of an animation ----------
+LISTS={'cues','times','starts'}  # parameters with these names take a list of times
+def _call(n):
+    """(name, arguments without self) of self.name(...) or name(self, ...)"""
+    if isinstance(n,ast.Call):
+        if isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id=='self': return n.func.attr,n.args
+        if isinstance(n.func,ast.Name) and n.args and isinstance(n.args[0],ast.Name) and n.args[0].id=='self': return n.func.id,n.args[1:]
+    return None,[]
+def _given(n,args,names): return [(k,a) for k,a in zip(names,args)]+[(k.arg,k.value) for k in n.keywords if k.arg]
+def helpers(python): return _helpers(tuple(sorted(python.values())))
+@functools.lru_cache(maxsize=4)
+def _helpers(texts):
+    """{method: (names of its parameters, those that end up as a time in self.cue)}, also through other helpers"""
+    known={'cue':(['f'],{'f'})}; found=[]
+    for text in texts:
+        for f in ast.walk(ast.parse(text)):
+            if isinstance(f,ast.FunctionDef) and f.args.args and f.args.args[0].arg=='self':
+                names=[a.arg for a in f.args.args[1:]]; every=names+[a.arg for a in f.args.kwonlyargs]; known.setdefault(f.name,(names,LISTS&set(every))); found.append((f,set(every),[n for n in ast.walk(f) if _call(n)[0]]))
+    more=True
+    while more:
+        more=False
+        for f,every,calls in found:
+            for n in calls:
+                name,args=_call(n)
+                if name in known:
+                    new={x.id for k,a in _given(n,args,known[name][0]) if k in known[name][1] for x in (a.elts if isinstance(a,(ast.List,ast.Tuple)) else [a]) if isinstance(x,ast.Name) and x.id in every}-known[f.name][1]
+                    if new: known[f.name][1].update(new); more=True
+    return known
+def cues(python,source):
+    """Times written as plain numbers in an animation: self.cue(0.4), helpers that pass the number on, lists of times and
+    self.cues = [...]. [{at, from, to, text}] with from and to as positions in the source. Nothing is executed."""
+    try: tree=ast.parse('class A:\n'+source); known=helpers(python)
+    except SyntaxError: return []
+    lines=source.split('\n'); start=[0]
+    for l in lines: start.append(start[-1]+len(l)+1)
+    place=lambda line,col:start[line-2]+len(lines[line-2].encode()[:col].decode())  # ast counts bytes, the page characters
+    is_time=lambda a:isinstance(a,ast.Constant) and type(a.value) in (int,float) and 0<=a.value<=1; found={}
+    for n in ast.walk(tree):
+        name,args=_call(n); given=[a for k,a in _given(n,args,known[name][0]) if k in known[name][1]] if name in known else []
+        if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Attribute) and n.targets[0].attr=='cues': given=[n.value]
+        for a in given:
+            for x in ([a] if is_time(a) else a.elts if isinstance(a,(ast.List,ast.Tuple)) and all(map(is_time,a.elts)) else []): found[place(x.lineno,x.col_offset)]=(place(x.end_lineno,x.end_col_offset),float(x.value))
+    texts=sorted((place(n.lineno,n.col_offset),n.value) for n in ast.walk(tree) if isinstance(n,ast.Constant) and isinstance(n.value,str) and re.search(r'[^\W\d_]{3}',n.value)); order=sorted(found)
+    return [{'at':found[a][1],'from':a,'to':found[a][0],'text':next((t for p,t in texts if a<p<(order[i+1] if i+1<len(order) else 1e9)),'')[:60]} for i,a in enumerate(order)]
+
 # ---------- writing ----------
 def sync(c,old,new):
     """Write the difference between two courses."""

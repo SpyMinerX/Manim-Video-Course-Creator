@@ -67,12 +67,20 @@ def notarize(file,staple):
         sys.exit('Apple did not accept the app.')
     run('xcrun','stapler','staple',staple)
 
+def check_details(app,version):
+    """Both programs must name the product and the version, see details() in app.spec."""
+    import pefile
+    for p in (app/f'{NAME}.exe',app/'worker.exe'):
+        info={k.decode():v.decode() for part in pefile.PE(str(p)).FileInfo[0] if part.Key==b'StringFileInfo' for table in part.StringTable for k,v in table.entries.items()}; print(p.name,info,flush=True)
+        if (info.get('ProductName'),info.get('ProductVersion'))!=(NAME,version): sys.exit(f'{p.name} has no version details')
+
 def main():
     a=argparse.ArgumentParser(description=__doc__); a.add_argument('--version',default='0.0.0'); a.add_argument('--no-installer',action='store_true'); a=a.parse_args(); version=a.version.lstrip('v')
     run(sys.executable,ROOT/'app/setup_audio.py'); tex(); icon(); (ROOT/'build').mkdir(exist_ok=True); (ROOT/'build/version.txt').write_text(version)
     run(sys.executable,'-m','PyInstaller','--noconfirm','--log-level','WARN','--distpath',DIST,'--workpath',ROOT/'build',ROOT/'packaging/app.spec',env=os.environ|{'APP_VERSION':version})
     app=DIST/f'{NAME}.app' if MAC else DIST/NAME; target=app/'Contents/Resources/bundled' if MAC else app/'bundled'; print('Copying tools',flush=True); shutil.copytree(TOOLS,target,symlinks=True,dirs_exist_ok=True)
     if MAC: sign(app); check_libraries(app)
+    if WINDOWS: check_details(app,version)
     run(sys.executable,ROOT/'packaging/smoke.py',app/f'Contents/MacOS/{NAME}' if MAC else app/f'{NAME}.exe')
     if a.no_installer: return
     if WINDOWS:
