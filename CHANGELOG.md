@@ -2,6 +2,10 @@
 
 Newest version first. Downloads are on the [Releases page](../../releases).
 
+## 1.2.1 – 2026-12-24
+- Fixed: in Cut, the buttons *Take 1*, *Take 2* … did not choose a take (only in 1.2.0).
+- The app also looks for updates when its window is opened again, not only after a complete start.
+
 ## 1.2.0 – 2026-12-24
 - Start page: open a `.course` file, create a course or choose one on this computer. No course is opened by itself any more.
 - **Save** writes the course to its file, **Close course** leads back to the start page.
