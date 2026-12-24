@@ -118,3 +118,9 @@ DESIGN.md              look and timing of all videos
 examples/, tests/      example course, python -m unittest discover tests
 courses/<id>/          loaded courses (not in the repository)
 ```
+
+## License
+
+Free to use, change and share, but **not to sell** and **not for training AI**: see [LICENSE.md](LICENSE.md). The courses and videos you make with the app are yours. The bundled programs have [their own licenses](packaging/THIRD_PARTY.md).
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)

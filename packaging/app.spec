@@ -3,7 +3,7 @@
 import os, sys
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 ROOT=os.path.dirname(SPECPATH); VERSION=os.environ.get('APP_VERSION','0.0.0'); NAME='Video Course Creator'
-datas=[(f'{ROOT}/engine/*.py','engine'),(f'{ROOT}/examples/*.course','examples'),(f'{ROOT}/COURSE_FORMAT.md','.'),(f'{ROOT}/packaging/THIRD_PARTY.md','.'),(f'{ROOT}/build/version.txt','.')]+[(f'{ROOT}/app/{n}','app') for n in os.listdir(f'{ROOT}/app') if n.endswith(('.html','.css','.js'))]
+datas=[(f'{ROOT}/engine/*.py','engine'),(f'{ROOT}/examples/*.course','examples'),(f'{ROOT}/COURSE_FORMAT.md','.'),(f'{ROOT}/LICENSE.md','.'),(f'{ROOT}/packaging/THIRD_PARTY.md','.'),(f'{ROOT}/build/version.txt','.')]+[(f'{ROOT}/app/{n}','app') for n in os.listdir(f'{ROOT}/app') if n.endswith(('.html','.css','.js'))]
 binaries=[]; hidden=['certifi','course','json','math','random','itertools','colorsys']
 for package in ('certifi','manim','manimpango','vosk','imageio_ffmpeg','av','moderngl','moderngl_window','glcontext','pathops','mapbox_earcut','isosurfaces','svgelements'):
     d,b,h=collect_all(package); datas+=d; binaries+=b; hidden+=h
