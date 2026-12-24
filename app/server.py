@@ -5,7 +5,7 @@ Standard library only, reachable from this computer only. Everything a course co
 kept in <episode>/voiceover/takes/<scene id>/, the finished cut goes to <episode>/voiceover/<scene id>.wav.
 """
 from __future__ import annotations
-import argparse, atexit, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
+import argparse, atexit, functools, hashlib, json, os, re, shutil, socketserver, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -251,6 +251,8 @@ def update_step(server,step,on):
 
 class Server(ThreadingHTTPServer):
     allow_reuse_address=os.name!='nt'  # on Windows this would let two programs share one port
+    def server_bind(self):  # without the search for the computer's name: macOS would ask for access to the local network
+        socketserver.TCPServer.server_bind(self); self.server_name,self.server_port=self.server_address[:2]
 
 def open_server(port):
     for p in range(port,port+20):
