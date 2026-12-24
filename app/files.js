@@ -2,7 +2,7 @@
 // ---------- course files: start page, open, save, close ----------
 let file = { name: null }, saving = false; // the .course file of the open course: { name, path, full, saved }
 const post = (path, body = {}) => api(path, { method: 'POST', body: JSON.stringify(body) });
-function choose(title, text, options) { // options: [label, value, class]. Resolves with the value, null if cancelled
+function askUser(title, text, options) { // options: [label, value, class]. Resolves with the value, null if cancelled
   return new Promise(done => {
     const d = el('dialog', { className: 'choose' }), pickOne = v => { d.close(); d.remove(); done(v); }; d.oncancel = e => { e.preventDefault(); pickOne(null); };
     d.append(el('h1', { textContent: title }), ...[].concat(text).map(t => el('p', { textContent: t })), el('div', { className: 'choices' }, ...options.map(([label, value, className = '']) => el('button', { textContent: label, className, onclick: () => pickOne(value) }))));
@@ -19,7 +19,7 @@ async function showStart() {
 }
 async function answer(r, again) { // after a file was read: ask, report, open. again(how) reads it once more
   if (r.ask) {
-    const how = await choose(`“${r.title}” is already on this computer`, ['The file has different scripts or animations than the version you worked on here.', 'Your recordings stay in both cases.'],
+    const how = await askUser(`“${r.title}” is already on this computer`, ['The file has different scripts or animations than the version you worked on here.', 'Your recordings stay in both cases.'],
       [['Open my version', 'mine', 'primary'], ['Take the version from the file', 'file'], ['Cancel', null]]); return how && again(how);
   }
   courses = await api('/api/courses'); await openCourse(r.id); if (r.warnings.length) report('Opened, with notes', 'You can go on working. Give this list to the agent if it wrote the file.', r.warnings);
@@ -51,8 +51,8 @@ async function saveFile(as = false, body = {}) { // true if the course is in its
   if (!C || saving) return false; if (live || stop.busy) { toast('Stop the recording first.', true); return false; }
   if (!await leaveWrite()) return false; await save(); const c = C; let r;
   saving = true; drawFile(); try { r = await post(`/api/${c.id}/save-file`, { as, ...body }); } finally { saving = false; drawFile(); }
-  if (r.choose) { const full = await choose('What should the file contain?', [...(r.gone ? [`The folder of the last file is not there any more: ${r.gone}`] : []), 'With everything in it you can move the course to another computer or keep it as a backup. Without recordings and videos the file stays small.'], KINDS); return full === null ? false : saveFile(true, { full }); }
-  if (r.changed) { const ok = await choose(`“${r.changed}” was changed by another program`, 'It is not the file that this course was opened from or saved to any more.', [['Save under another name …', 'as', 'primary'], ['Replace it', 'force'], ['Cancel', null]]); return ok ? saveFile(ok === 'as', ok === 'as' ? {} : { force: true }) : false; }
+  if (r.choose) { const full = await askUser('What should the file contain?', [...(r.gone ? [`The folder of the last file is not there any more: ${r.gone}`] : []), 'With everything in it you can move the course to another computer or keep it as a backup. Without recordings and videos the file stays small.'], KINDS); return full === null ? false : saveFile(true, { full }); }
+  if (r.changed) { const ok = await askUser(`“${r.changed}” was changed by another program`, 'It is not the file that this course was opened from or saved to any more.', [['Save under another name …', 'as', 'primary'], ['Replace it', 'force'], ['Cancel', null]]); return ok ? saveFile(ok === 'as', ok === 'as' ? {} : { force: true }) : false; }
   if (r.nodialog) { await download(c, body.full); return true; } if (r.cancelled) return false;
   file = r; drawFile(); toast(`Saved ${r.name}` + (r.full ? `, with ${r.count} recording${r.count === 1 ? '' : 's'} and videos.` : '. Recordings and videos stay on this computer.')); return true;
 }
@@ -63,7 +63,7 @@ async function download(c, full) { // no dialog available: hand the file to the 
 async function closeCourse() {
   if (live || stop.busy || record.busy) return toast('Stop the recording first.', true); if (saving) return toast('The file is still being saved.', true); if (!C || !await leaveWrite()) return; await save();
   const f = await api(`/api/${C.id}/file-state`); if (f.name && !f.saved) {
-    const how = await choose(`Save the changes in “${f.name}”?`, 'The file does not have your last changes yet. They are kept on this computer in any case.', [['Save and close', 'save', 'primary'], ['Close without saving the file', 'close'], ['Cancel', null]]); if (!how || how === 'save' && !await saveFile()) return;
+    const how = await askUser(`Save the changes in “${f.name}”?`, 'The file does not have your last changes yet. They are kept on this computer in any case.', [['Save and close', 'save', 'primary'], ['Close without saving the file', 'close'], ['Cancel', null]]); if (!how || how === 'save' && !await saveFile()) return;
   }
   stopPlay(); stopPreview(); stream?.getTracks().forEach(t => t.stop()); source?.disconnect(); node?.disconnect(); stream = source = node = null; showTab.mic = false;
   for (const v of [$('clip'), $('w-video')]) { v.pause(); v.removeAttribute('src'); v.load(); } clearTimeout(checkFile.t); clearTimeout(later.t); buffers.clear(); drawWrite.shown = null;

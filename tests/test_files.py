@@ -1,5 +1,5 @@
 """Opening and saving course files, and the times in own animations."""
-import json, os, subprocess, sys, tempfile, unittest
+import json, os, re, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 ROOT=Path(__file__).resolve().parents[1]; sys.path[:0]=[str(ROOT),str(ROOT/'app')]
@@ -58,6 +58,15 @@ class Visuals:
     def test_unfinished_code(self): self.assertEqual(edit.cues({'own.py':self.CODE},'    def v_x(self:\n'),[])
 
 class PageTest(unittest.TestCase):
+    def test_no_name_is_used_twice(self):
+        """All scripts of the page share one space for names: a second function with the same name replaces the first without a word."""
+        page=(ROOT/'app/index.html').read_text(encoding='utf-8'); seen={}
+        for name in re.findall(r'<script src="/([a-z]+\.js)"',page):
+            for line in (ROOT/'app'/name).read_text(encoding='utf-8').splitlines():
+                m=re.match(r'(?:async )?function (\w+)|(?:const|let|class) (\w+)',line); names=[m[1] or m[2]] if m else []
+                if m and m[2] and not line.startswith('class'): names+=re.findall(r', (\w+) = ',re.sub(r"'[^']*'|\([^()]*\)|\[[^\]]*\]|\{[^{}]*\}",'',line.split('=>')[0]))
+                for n in names: self.assertNotIn(n,seen,f'{n} is in {name} and in {seen.get(n)}'); seen[n]=name
+        self.assertGreater(len(seen),150)
     def test_moving_lines(self):
         code="require('./app/dsp.js'); const D=DSP; console.log(JSON.stringify([D.moveLine([.3,1,1],1,.5),D.moveLine([.3,1,1],1,.5,true),D.moveLine([.3,1,1],1,3),D.moveLine([.3,1,1],1,-5),D.moveLine([.3,1],1,2),[0,5,10,15,20].map(t=>D.warp(t,[0,10,20],[0,20,25]))]))"
         try: r=subprocess.run(['node','-e',code],cwd=ROOT,capture_output=True,text=True)
