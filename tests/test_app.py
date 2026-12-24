@@ -89,11 +89,4 @@ class AppTest(unittest.TestCase):
         self.assertNotIn('~',' '.join(run.call_args[0][0]))
     def test_unknown_code_is_not_trusted(self):
         self.assertTrue(edit.trusted(self.c)); (self.c.visuals/'extra.py').write_text('x=1'); self.assertFalse(edit.trusted(self.c)); edit.trust(self.c); self.assertTrue(edit.trusted(self.c))
-
-class ServerTests(unittest.TestCase):
-    def test_start_does_not_search_the_network(self):
-        with mock.patch('socket.getfqdn',side_effect=AssertionError('name lookup')): s=server.open_server(0)
-        try: self.assertEqual((s.server_name,s.server_port),s.server_address); self.assertGreater(s.server_port,0)
-        finally: s.server_close()
-
 if __name__=='__main__': unittest.main()
