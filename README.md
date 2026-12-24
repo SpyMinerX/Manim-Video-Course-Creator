@@ -56,7 +56,7 @@ The app opens as a window of Chrome or Edge, or in your default browser if neith
 | `.course`, full | the same plus voice-overs, takes and videos (a renamed ZIP) | **More → Save with recordings and videos**, or `render.py export --full` |
 
 - Loaded courses live in `courses/<id>/`. This folder is not part of the repository. The folder is the working copy, a `.course` file is a snapshot.
-- Loading a newer version keeps all recordings and saves the old scripts in `backups/`. Existing recordings and videos are never overwritten.
+- Loading a newer version keeps all recordings and saves the old scripts in `backups/`. Existing recordings are never overwritten. A full file only replaces the videos of scenes that the new version changed.
 - Deleted takes and temporary files are not exported.
 - Loading runs no code, but **previewing and rendering run the Python code in the file**. The app asks once per file; only agree for files you trust.
 

@@ -61,6 +61,22 @@ class FullTest(Folder):
     def test_round_trip(self):
         full,e=self.make(); c,warnings=render.import_course(full); self.assertEqual(warnings,[]); self.assertEqual({n:(e/n).read_bytes() for n in self.FILES},self.FILES)
         self.assertEqual((c.out/'final/01/01_complete.mp4').read_bytes(),b'video'); self.assertFalse((e/'voiceover/takes/01_01/deleted').exists()); self.assertEqual(render.import_course(full,True)[1],[])
+    def test_update_replaces_only_outdated_videos(self):
+        """A newer version brings its own videos for the scenes it changed; other videos and all recordings stay."""
+        c,_=render.import_course(EXAMPLE); clips={n:c.out/'final/01'/n for n in ('01_01.mp4','01_02.mp4','01_complete.mp4')}; voice=c.videos/'01_oscillations/01_the_simple_pendulum/voiceover/01_01.wav'
+        clips['01_01.mp4'].parent.mkdir(parents=True); [p.write_bytes(b'new '+n.encode()) for n,p in clips.items()]; full=self.root/'x.course'
+        d=json.loads(EXAMPLE); d['chapters'][0]['episodes'][0]['scenes'][0]['title']='New title'; render.import_course(json.dumps(d),True); [p.unlink() for p in c.work.rglob('*.inputs')]; course.save_full(c,full)
+        for own in (False,True):
+            with self.subTest(own_recording=own):
+                render.import_course(EXAMPLE,True); [p.unlink(missing_ok=True) for p in c.work.rglob('*.inputs')]; [p.write_bytes(b'my '+n.encode()) for n,p in clips.items()]
+                if own:
+                    voice.parent.mkdir(parents=True,exist_ok=True); voice.write_bytes(b'theirs'); render.import_course(json.dumps(d),True); course.save_full(c,full); render.import_course(EXAMPLE,True); [p.unlink(missing_ok=True) for p in c.work.rglob('*.inputs')]; voice.write_bytes(b'mine')
+                    with zipfile.ZipFile(full) as z: files={n:z.read(n) for n in z.namelist()}
+                    with zipfile.ZipFile(full,'w') as z: [z.writestr(n,b'new '+n.rsplit('/',1)[1].encode() if n.endswith('.mp4') else b) for n,b in files.items()]
+                render.import_course(full,True); s=render.load_scenes(True,c)
+                self.assertEqual(clips['01_01.mp4'].read_bytes(),b'new 01_01.mp4'); self.assertEqual(render.clip_state(s[0],'final'),'ok'); self.assertEqual(clips['01_02.mp4'].read_bytes(),b'my 01_02.mp4')
+                self.assertEqual(clips['01_complete.mp4'].read_bytes(),b'my 01_complete.mp4' if own else b'new 01_complete.mp4')
+                if own: self.assertEqual(voice.read_bytes(),b'mine')
     def test_own_recordings_stay(self):
         full,e=self.make(); render.import_course(EXAMPLE); own=e/'voiceover/takes/01_01/take_001.wav'; own.parent.mkdir(parents=True); own.write_bytes(b'mine'); voice=e/'voiceover/01_01.mp3'; voice.write_bytes(b'mine')
         _,warnings=render.import_course(full,True); self.assertIn('3 recordings',warnings[0]); self.assertEqual([p.name for p in own.parent.iterdir()],['take_001.wav']); self.assertFalse((e/'voiceover/01_01.wav').exists())

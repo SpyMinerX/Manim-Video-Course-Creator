@@ -332,10 +332,12 @@ def save_full(c,path):
 
 def restore_media(c,path):
     """Recordings and videos of a full file -> folders of the loaded course. What is already there stays as it is; takes
-    belong together with their cut, so a scene that has takes keeps all of its own. Returns notes for the user."""
+    belong together with their cut, so a scene that has takes keeps all of its own. Only videos of scenes that this version
+    changed are replaced: they show the old script. Returns notes for the user."""
     import render
     scenes={s.id:s for s in render.load_scenes(False,c)}; new=kept=0
     has_takes={i for i,s in scenes.items() if any((s.folder/'voiceover/takes'/i).glob('take_*.wav'))}; has_voice={i for i,s in scenes.items() if s.audio}
+    old={(q,i) for q in render.QUALITY for i,s in scenes.items() if render.clip_state(s,q)=='old'}; own=set()  # own: episodes with recordings that are not in the file
     with zipfile.ZipFile(path) as z:
         infos=[i for i in z.infolist() if i.filename!='course.json']; need=sum(i.file_size for i in infos)
         if need>shutil.disk_usage(c.base).free-200*1024*1024: raise CourseError([f'Not enough disk space: the recordings and videos need {need/1e9:.1f} GB.'])
@@ -343,12 +345,17 @@ def restore_media(c,path):
             m=MEDIA.fullmatch(i.filename); parts=i.filename.split('/'); sid=m['voice'] or m['take']
             if sid and sid not in scenes: continue
             target=scenes[sid].folder/'voiceover'/parts[-1] if m['voice'] else scenes[sid].folder/'voiceover/takes'/sid/parts[-1] if m['take'] else c.out.joinpath(*parts[1:])
-            if target.exists() or m['voice'] and sid in has_voice or m['take'] and sid in has_takes:
-                same=target.is_file() and target.stat().st_size==i.file_size and zlib_crc(target)==i.CRC; kept+=not same; continue
+            clip=(parts[1],parts[-1][:5]) if not sid and '_complete' not in parts[-1] and '_voiced' not in parts[-1] else None
+            stale=not sid and (clip in old if clip else m['episode'] not in own and any(q==parts[1] and s[:2]==m['episode'] for q,s in old))
+            if target.exists() and not stale or m['voice'] and sid in has_voice or m['take'] and sid in has_takes:
+                same=target.is_file() and target.stat().st_size==i.file_size and zlib_crc(target)==i.CRC; kept+=not same
+                if sid and not same: own.add(sid[:2])
+                continue
             target.parent.mkdir(parents=True,exist_ok=True); tmp=target.with_name(target.name+'.tmp')
             try:
                 with z.open(i) as src, tmp.open('wb') as dst: shutil.copyfileobj(src,dst,1<<20)  # also checks the CRC
-                os.replace(tmp,target); new+=1
+                render.replace(tmp,target); new+=1
+                if clip in old: render.mark_file(scenes[clip[1]],clip[0]).unlink(missing_ok=True)
             except (zipfile.BadZipFile,EOFError,zlib.error): raise CourseError([f'{i.filename} is damaged. The scripts and the files before it were loaded.']) from None
             finally: tmp.unlink(missing_ok=True)
     return new,[f'{kept} recordings or videos in the file differ from yours. Yours were kept.'] if kept else []
